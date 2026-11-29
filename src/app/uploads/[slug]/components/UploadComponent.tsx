@@ -142,6 +142,14 @@ export const AddComponent = ({
   const [portrait_L, setPortrait_L] = useState<IFile | null>(
     selectedMedia ? { name: "", url: selectedMedia.landscapePhoto } : null,
   );
+  const [cardPortrait, setCardPortrait] = useState<IFile | null>(
+    selectedMedia
+      ? { name: "", url: selectedMedia.cardPortraitPhoto || selectedMedia.portraitPhoto }
+      : null,
+  );
+  const [showCardDetails, setShowCardDetails] = useState<boolean>(
+    selectedMedia ? selectedMedia.showCardDetails !== false : false,
+  );
   const [subtitleFile, setSubtitleFile] = useState<IFile | null>(null);
   const [videoTrailer, setVideoTrailer] = useState<IFile | null>(null);
   const [videoTrailer_2, setVideoTrailer_2] = useState<IFile | null>(null);
@@ -255,6 +263,7 @@ export const AddComponent = ({
     (!isSeries && time === "") ||
     rating === "Select" ||
     portrait === null ||
+    cardPortrait === null ||
     portrait_L === null ||
     Boolean(subtitleFile && subtitle_.toLowerCase().includes("select"));
 
@@ -272,6 +281,7 @@ export const AddComponent = ({
     !isSeries && !time && "runtime",
     rating === "Select" && "default rating",
     !portrait && "portrait poster",
+    !cardPortrait && "row/card portrait poster",
     !portrait_L && "landscape poster",
     !color && "cover colour",
     subtitleFile && subtitle_.toLowerCase().includes("select") &&
@@ -354,6 +364,12 @@ export const AddComponent = ({
         });
       } else if (type === "landscape") {
         setPortrait_L({
+          name: files[0].name,
+          url: URL.createObjectURL(files[0]),
+          file: files[0],
+        });
+      } else if (type === "cardPortrait") {
+        setCardPortrait({
           name: files[0].name,
           url: URL.createObjectURL(files[0]),
           file: files[0],
@@ -612,7 +628,7 @@ export const AddComponent = ({
   };
 
   async function handleCreateContent() {
-    if (!portrait_L || !portrait) return;
+    if (!portrait_L || !portrait || !cardPortrait) return;
     try {
       setLoading(true);
       const formdata = new FormData();
@@ -633,6 +649,7 @@ export const AddComponent = ({
       const content: ContentFormData = {
         landscapePoster: portrait_L,
         portraitPoster: portrait,
+        cardPortraitPoster: cardPortrait,
         trailer: videoTrailer,
         video: videoTrailer_2,
         data: {
@@ -645,6 +662,7 @@ export const AddComponent = ({
           releasedDate: dateInputToLagosISOString(releaseDate),
           title: slug.includes("videos") ? subtitle : title,
           vidClass: class_ === "Free" ? "free" : "premium",
+          showCardDetails,
           isReeplayOriginal: class_ === "Original",
           primaryColor: color,
           ...(!isSeries && { runtime: time }),
@@ -703,6 +721,7 @@ export const AddComponent = ({
       formdata.append("data", JSON.stringify(content.data));
       if (portrait_L.file) formdata.append("landscapePoster", portrait_L.file);
       if (portrait.file) formdata.append("portraitPoster", portrait.file);
+      if (cardPortrait?.file) formdata.append("cardPortraitPoster", cardPortrait.file);
 
       const existingContentId = selectedMedia?._id ?? createdSeriesId;
       const res = existingContentId
@@ -1975,9 +1994,12 @@ export const AddComponent = ({
                   <p
                     className={`${roboto_500.className} font-medium text-sm text-white mb-2`}
                   >
-                    PORTRAIT POSTER{" "}
+                    FEATURED PORTRAIT POSTER{" "}
                   </p>
                   <PosterUploadGuide orientation="portrait" />
+                  <p className="mb-3 mt-1 text-xs text-grey_500">
+                    Use clean artwork without a title. Reeplay overlays the title on featured hero screens.
+                  </p>
                   <div className="flex justify-between w-full border overflow-hidden border-[#D9D9D938] rounded-tr-[5px] rounded-br-[5px]">
                     <div className="flex items-center ml-5 py-2 relative">
                       <div
@@ -2022,6 +2044,62 @@ export const AddComponent = ({
                       />
                     </>
                   )}
+                </div>
+              </div>
+
+              <div className="flex-1">
+                <div className="w-full md:w-[350px] md:mx-auto mt-10">
+                  <p className={`${roboto_500.className} font-medium text-sm text-white mb-2`}>
+                    ROW / CARD PORTRAIT POSTER *
+                  </p>
+                  <PosterUploadGuide orientation="portrait" />
+                  <p className="mb-3 mt-1 text-xs text-grey_500">
+                    Use artwork with the content title designed into it. This appears in Home, Library and Search rows.
+                  </p>
+                  <div className="flex justify-between w-full border overflow-hidden border-[#D9D9D938] rounded-[5px]">
+                    <div className="flex min-w-0 items-center ml-5 py-2 relative">
+                      <div className={`${roboto_500.className} min-w-fit mr-3 bg-grey_500 rounded-[4px] border border-white py-[3px] px-2 text-xs text-black`}>
+                        Choose File
+                      </div>
+                      <span className={`${roboto_400.className} flex-1 truncate text-xs text-grey_500`}>
+                        {cardPortrait ? truncateText(20, cardPortrait.name) : "No File selected"}
+                      </span>
+                      <input
+                        key={cardPortrait ? cardPortrait.name : "empty-card-portrait"}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => handleInput(e, "cardPortrait")}
+                        className="absolute inset-0 z-20 cursor-pointer opacity-0"
+                      />
+                    </div>
+                    <div className={`${roboto_500.className} h-[42px] bg-[#EE2726] px-4 flex items-center justify-center text-[15px] text-white`}>
+                      UPLOAD
+                    </div>
+                  </div>
+                  {cardPortrait ? (
+                    <SafeImage
+                      src={cardPortrait.url}
+                      fallbackSrc="/coverphoto.png"
+                      width={347}
+                      height={436}
+                      alt="row poster preview"
+                      className="mt-5 h-[436px] w-[347px] rounded-[10px] object-cover"
+                    />
+                  ) : null}
+                  <label className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-black/20 p-4">
+                    <span>
+                      <span className="block text-sm font-medium text-white">Show title and details below cards</span>
+                      <span className="mt-1 block text-xs leading-4 text-grey_500">
+                        Turn this off when the row poster already contains title artwork.
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={showCardDetails}
+                      onChange={(event) => setShowCardDetails(event.target.checked)}
+                      className="h-5 w-5 shrink-0 accent-red-500"
+                    />
+                  </label>
                 </div>
               </div>
 

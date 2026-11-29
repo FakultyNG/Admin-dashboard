@@ -42,6 +42,8 @@ export interface IMediaData {
     upcomingSubscribers: string[]
     landscapePhoto: string;
     portraitPhoto: string;
+    cardPortraitPhoto?: string;
+    showCardDetails?: boolean;
     video: string;
     trailer: string;
     is_series: boolean;

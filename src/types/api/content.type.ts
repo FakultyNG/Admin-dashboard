@@ -25,11 +25,13 @@ export interface ContentData {
   artistName?: string;
   draft?: boolean;
   active?: boolean;
+  showCardDetails?: boolean;
 }
 
 export interface ContentFormData {
   landscapePoster: ImageProps;
   portraitPoster: ImageProps;
+  cardPortraitPoster?: ImageProps | null;
   trailer?: ImageProps | null;
   video?: ImageProps | null;
   data: ContentData;
