@@ -65,6 +65,10 @@ export default function EpisodeComponent({
   const [subtitleBusy, setSubtitleBusy] = useState(false);
   const [subtitleDeletingId, setSubtitleDeletingId] = useState("");
   const [publishWhenReady, setPublishWhenReady] = useState(!episode.draft);
+  const [recapStart, setRecapStart] = useState(episode.recapStartSeconds?.toString() ?? "");
+  const [recapEnd, setRecapEnd] = useState(episode.recapEndSeconds?.toString() ?? "");
+  const [introStart, setIntroStart] = useState(episode.introStartSeconds?.toString() ?? "");
+  const [introEnd, setIntroEnd] = useState(episode.introEndSeconds?.toString() ?? "");
   const { jobs, startUpload, bindUpload, dismissUpload, getJob } = useUploadManager();
   const videoJob = getJob(videoDirectUploadId);
   const trailerJob = getJob(trailerDirectUploadId);
@@ -82,9 +86,11 @@ export default function EpisodeComponent({
         title.trim() &&
           (!isNew || hasNewVideo) &&
           (!videoUrl.trim() || isValidMediaUrl(videoUrl.trim())) &&
-          (!trailerUrl.trim() || isValidMediaUrl(trailerUrl.trim())),
+          (!trailerUrl.trim() || isValidMediaUrl(trailerUrl.trim())) &&
+          validMarkerRange(recapStart, recapEnd) &&
+          validMarkerRange(introStart, introEnd),
       ),
-    [hasNewVideo, isNew, title, trailerUrl, videoUrl],
+    [hasNewVideo, introEnd, introStart, isNew, recapEnd, recapStart, title, trailerUrl, videoUrl],
   );
 
   const fetchSubtitles = useCallback(async () => {
@@ -118,7 +124,11 @@ export default function EpisodeComponent({
   useEffect(() => {
     setTitle(episode.title ?? "");
     setDescription(episode.description ?? "");
-  }, [episode.description, episode.title]);
+    setRecapStart(episode.recapStartSeconds?.toString() ?? "");
+    setRecapEnd(episode.recapEndSeconds?.toString() ?? "");
+    setIntroStart(episode.introStartSeconds?.toString() ?? "");
+    setIntroEnd(episode.introEndSeconds?.toString() ?? "");
+  }, [episode.description, episode.introEndSeconds, episode.introStartSeconds, episode.recapEndSeconds, episode.recapStartSeconds, episode.title]);
 
   const uploadSelectedSubtitle = async (parentId: string) => {
     if (!subtitleFile?.file || subtitleLanguage.toLowerCase().includes("select")) {
@@ -144,12 +154,14 @@ export default function EpisodeComponent({
 
     try {
       setSaving(true);
-      const payload: Record<string, string | boolean> = { title: title.trim() };
+      const payload: Record<string, string | boolean | number | null> = { title: title.trim() };
       if (!isNew || description.trim()) {
         payload.description = description.trim();
       }
       if (!videoFile && videoUrl.trim()) payload.videoLink = videoUrl.trim();
       if (!trailerFile && trailerUrl.trim()) payload.trailerLink = trailerUrl.trim();
+      addMarkerRange(payload, "recap", recapStart, recapEnd, !isNew);
+      addMarkerRange(payload, "intro", introStart, introEnd, !isNew);
 
       let mainJobId = videoDirectUploadId;
       let promoJobId = trailerDirectUploadId;
@@ -342,6 +354,24 @@ export default function EpisodeComponent({
             </label>
           </div>
 
+          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.018] p-4 sm:p-5">
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-white">Player skip markers</h3>
+              <p className="mt-1 text-xs leading-5 text-grey_500">
+                Optional. Enter timestamps in seconds. The mobile player only shows Skip Recap or Skip Intro while playback is inside a complete range.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <MarkerInput label="Recap starts" value={recapStart} onChange={setRecapStart} placeholder="0" />
+              <MarkerInput label="Recap ends" value={recapEnd} onChange={setRecapEnd} placeholder="90" />
+              <MarkerInput label="Intro starts" value={introStart} onChange={setIntroStart} placeholder="90" />
+              <MarkerInput label="Intro ends" value={introEnd} onChange={setIntroEnd} placeholder="150" />
+            </div>
+            {!validMarkerRange(recapStart, recapEnd) || !validMarkerRange(introStart, introEnd) ? (
+              <p className="mt-3 text-xs text-red-400">Provide both values for a marker, and make its end later than its start.</p>
+            ) : null}
+          </section>
+
           <div className="grid gap-5 lg:grid-cols-2">
             <MediaSourceField
               label="Episode video"
@@ -420,6 +450,49 @@ export default function EpisodeComponent({
         </div>
       ) : null}
     </article>
+  );
+}
+
+function validMarkerRange(start: string, end: string) {
+  if (!start && !end) return true;
+  if (!start || !end) return false;
+  const startValue = Number(start);
+  const endValue = Number(end);
+  return Number.isFinite(startValue) && Number.isFinite(endValue) && startValue >= 0 && endValue > startValue;
+}
+
+function addMarkerRange(
+  payload: Record<string, string | boolean | number | null>,
+  marker: "recap" | "intro",
+  start: string,
+  end: string,
+  includeEmpty: boolean,
+) {
+  if (!start || !end) {
+    if (includeEmpty) {
+      payload[`${marker}StartSeconds`] = null;
+      payload[`${marker}EndSeconds`] = null;
+    }
+    return;
+  }
+  payload[`${marker}StartSeconds`] = Number(start);
+  payload[`${marker}EndSeconds`] = Number(end);
+}
+
+function MarkerInput({label, value, onChange, placeholder}: {label: string; value: string; onChange: (value: string) => void; placeholder: string}) {
+  return (
+    <label className={`${roboto_500.className} block text-xs text-grey_500`}>
+      {label}
+      <CustomInput
+        type="number"
+        min="0"
+        step="1"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2"
+        placeholder={placeholder}
+      />
+    </label>
   );
 }
 

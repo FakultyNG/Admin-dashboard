@@ -71,6 +71,10 @@ export interface IEpisodeData {
   trailerStatus?: "pending" | "processing" | "ready" | "failed";
   trailerError?: string | null;
   draft?: boolean;
+  recapStartSeconds?: number;
+  recapEndSeconds?: number;
+  introStartSeconds?: number;
+  introEndSeconds?: number;
 }
 
 export interface IEpisodeMutationResponse extends IGeneric {
