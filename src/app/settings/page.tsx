@@ -16,9 +16,11 @@ import { ImageProps } from "../plans/ClientComponent";
 import {
   changeGiftCardAuthorizationCode,
   getGiftCardAuthorizationStatus,
+  getCardDetailsSetting,
   getGuestAccessSetting,
   getLiveAccessSetting,
   updateGuestAccessSetting,
+  updateCardDetailsSetting,
   updateLiveAccessSetting,
   type LiveAccessSetting,
 } from '@/api/platformSettings.api'
@@ -85,6 +87,9 @@ export default function page() {
   const [liveSetting, setLiveSetting] = useState<LiveAccessSetting>({enabled: true})
   const [loadingLiveSetting, setLoadingLiveSetting] = useState(true)
   const [savingLiveSetting, setSavingLiveSetting] = useState(false)
+  const [cardDetails, setCardDetails] = useState({homeEnabled: true, libraryEnabled: true})
+  const [loadingCardDetails, setLoadingCardDetails] = useState(true)
+  const [savingCardDetails, setSavingCardDetails] = useState(false)
 
 
   function handleInput(e: React.ChangeEvent<HTMLInputElement>, type?: string) {
@@ -133,6 +138,14 @@ export default function page() {
       }
       setLoadingLiveSetting(false)
     })
+    getCardDetailsSetting().then(response => {
+      if (response.ok && response.data?.data) {
+        setCardDetails(response.data.data)
+      } else {
+        toast('Could not load the card title setting', {type: 'error'})
+      }
+      setLoadingCardDetails(false)
+    })
   }, [])
 
   const toggleLiveAccess = async () => {
@@ -153,6 +166,20 @@ export default function page() {
       return
     }
     setLiveSetting(response.data.data)
+    toast(response.data.message, {type: 'success'})
+  }
+
+  const toggleCardDetails = async (scope: 'homeEnabled' | 'libraryEnabled') => {
+    if (loadingCardDetails || savingCardDetails) return
+    const nextEnabled = !cardDetails[scope]
+    setSavingCardDetails(true)
+    const response = await updateCardDetailsSetting({[scope]: nextEnabled})
+    setSavingCardDetails(false)
+    if (!response.ok || !response.data?.data) {
+      toast(response.data?.message || 'Could not update card title visibility', {type: 'error'})
+      return
+    }
+    setCardDetails(response.data.data)
     toast(response.data.message, {type: 'success'})
   }
 
@@ -604,6 +631,40 @@ export default function page() {
                     <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${liveSetting.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
                   </span>
                 </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#111319] p-5 sm:p-6">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-grey_500">
+                    Content card display
+                  </p>
+                  <h2 className="mt-2 text-xl font-medium text-white">Show title and details below cards</h2>
+                  <p className="mt-2 text-sm leading-6 text-grey_500">
+                    Control Home separately from Library and the other catalogue lists.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {([
+                    ['homeEnabled', 'Home screen'],
+                    ['libraryEnabled', 'Library / catalogue'],
+                  ] as const).map(([scope, label]) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      role="switch"
+                      aria-checked={cardDetails[scope]}
+                      disabled={loadingCardDetails || savingCardDetails}
+                      onClick={() => toggleCardDetails(scope)}
+                      className="group flex min-w-[220px] items-center justify-between gap-4 rounded-full border border-white/10 bg-black/30 px-4 py-3 text-sm font-medium text-white transition hover:border-white/20 disabled:cursor-wait disabled:opacity-60">
+                      <span>{savingCardDetails ? 'Saving…' : label}</span>
+                      <span className={`relative h-7 w-12 rounded-full transition-colors ${cardDetails[scope] ? 'bg-[#EE2726]' : 'bg-[#343741]'}`}>
+                        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${cardDetails[scope] ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

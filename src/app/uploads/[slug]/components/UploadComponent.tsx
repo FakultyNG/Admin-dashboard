@@ -147,9 +147,6 @@ export const AddComponent = ({
       ? { name: "", url: selectedMedia.cardPortraitPhoto || selectedMedia.portraitPhoto }
       : null,
   );
-  const [showCardDetails, setShowCardDetails] = useState<boolean>(
-    selectedMedia ? selectedMedia.showCardDetails !== false : false,
-  );
   const [subtitleFile, setSubtitleFile] = useState<IFile | null>(null);
   const [videoTrailer, setVideoTrailer] = useState<IFile | null>(null);
   const [videoTrailer_2, setVideoTrailer_2] = useState<IFile | null>(null);
@@ -662,7 +659,6 @@ export const AddComponent = ({
           releasedDate: dateInputToLagosISOString(releaseDate),
           title: slug.includes("videos") ? subtitle : title,
           vidClass: class_ === "Free" ? "free" : "premium",
-          showCardDetails,
           isReeplayOriginal: class_ === "Original",
           primaryColor: color,
           ...(!isSeries && { runtime: time }),
@@ -2086,20 +2082,6 @@ export const AddComponent = ({
                       className="mt-5 h-[436px] w-[347px] rounded-[10px] object-cover"
                     />
                   ) : null}
-                  <label className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-black/20 p-4">
-                    <span>
-                      <span className="block text-sm font-medium text-white">Show title and details below cards</span>
-                      <span className="mt-1 block text-xs leading-4 text-grey_500">
-                        Turn this off when the row poster already contains title artwork.
-                      </span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={showCardDetails}
-                      onChange={(event) => setShowCardDetails(event.target.checked)}
-                      className="h-5 w-5 shrink-0 accent-red-500"
-                    />
-                  </label>
                 </div>
               </div>
 

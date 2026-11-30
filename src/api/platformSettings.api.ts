@@ -40,6 +40,25 @@ export const updateLiveAccessSetting = (enabled: boolean) =>
     api.put('/superadmin/platform-settings/live-access', {enabled}),
   )
 
+type CardDetailsResponse = {
+  status: number
+  message: string
+  data: {homeEnabled: boolean; libraryEnabled: boolean}
+}
+
+export const getCardDetailsSetting = () =>
+  apiCall<CardDetailsResponse>(api =>
+    api.get('/superadmin/platform-settings/card-details'),
+  )
+
+export const updateCardDetailsSetting = (updates: {
+  homeEnabled?: boolean
+  libraryEnabled?: boolean
+}) =>
+  apiCall<CardDetailsResponse>(api =>
+    api.put('/superadmin/platform-settings/card-details', updates),
+  )
+
 type GiftCardAuthorizationStatusResponse = {
   status: number
   message: string
