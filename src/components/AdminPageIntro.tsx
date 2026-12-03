@@ -24,6 +24,7 @@ const PAGE_META: Record<string, PageMeta> = {
   suggestions: { kicker: "Audience feedback", title: "Suggestions", description: "Review customer requests and turn useful feedback into action." },
   settings: { kicker: "Workspace controls", title: "Settings", description: "Configure platform preferences, content rules, and account options." },
   report: { kicker: "Business intelligence", title: "Reports", description: "Explore performance, audience, and revenue insights." },
+  revenue: { kicker: "Finance operations", title: "Revenue & reconciliation", description: "Reconcile verified title purchases, estimated deductions, and stakeholder allocations." },
   withdrawal: { kicker: "Finance operations", title: "Withdrawals", description: "Review and manage payout activity securely." },
   currency: { kicker: "Regional pricing", title: "Currency", description: "Manage the currencies and conversion settings used for payments." },
   cta: { kicker: "Audience engagement", title: "Call to action", description: "Create interactive prompts and voting experiences for live content." },

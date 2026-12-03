@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useGetAnalyticsReportQuery } from "@/api/dashboard";
 import { roboto_400, roboto_500, roboto_700 } from "@/config/fonts";
 import { AnalyticsReportFilters } from "@/types/api/dashboard.types";
+import Link from "next/link";
 
 const number = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 1 });
 const funnelNames: Record<string, string> = {
@@ -88,7 +89,7 @@ export default function ReportPage() {
 
         <Section title="Content funnel (unique users)"><div className="grid gap-3 md:grid-cols-5">{report.funnel.map((step, index) => { const first = report.funnel[0]?.users || 0; return <Metric key={step.eventType} label={`${index + 1}. ${funnelNames[step.eventType] ?? step.eventType}`} value={number.format(step.users)} note={first ? `${number.format((step.users / first) * 100)}% of impressions` : "Collecting data"} />; })}</div></Section>
 
-        <Section title="Revenue (verified payment records)"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Metric label="Attempts" value={number.format(report.revenue.attempts)} /><Metric label="Successful" value={number.format(report.revenue.successes)} /><Metric label="Failed / reversed" value={number.format(report.revenue.failures)} />{report.revenue.revenueByCurrency.map((item) => <Metric key={item.currency} label={`Revenue (${item.currency})`} value={number.format(item.amount)} />)}</div></Section>
+        <Section title="Revenue (verified payment records)"><div className="mb-4 flex justify-end"><Link href="/revenue" className="rounded-md border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/5">Open title reconciliation</Link></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Metric label="Attempts" value={number.format(report.revenue.attempts)} /><Metric label="Successful" value={number.format(report.revenue.successes)} /><Metric label="Failed / reversed" value={number.format(report.revenue.failures)} />{report.revenue.revenueByCurrency.map((item) => <Metric key={item.currency} label={`Revenue (${item.currency})`} value={number.format(item.amount)} />)}</div></Section>
 
         <Section title="App releases and playback health"><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-white/10 text-xs uppercase text-grey_500"><tr><th className="py-3">Platform</th><th>Version</th><th>Users</th><th>Sessions</th><th>Starts</th><th>Errors</th><th>Error rate</th><th>Avg. startup</th></tr></thead><tbody>{report.releases.map((release) => <tr key={`${release.platform}-${release.appVersion}`} className="border-b border-white/5"><td className="py-3 capitalize">{release.platform}</td><td>{release.appVersion}</td><td>{number.format(release.users)}</td><td>{number.format(release.sessions)}</td><td>{number.format(release.playStarts)}</td><td>{number.format(release.playbackErrors)}</td><td>{release.errorRate}%</td><td>{number.format(release.averageStartupMs)} ms</td></tr>)}</tbody></table>{report.releases.length === 0 && <p className="py-8 text-center text-sm text-grey_500">No app release data in this period.</p>}</div></Section>
 
