@@ -18,6 +18,8 @@ const filterQuery = (filters: RevenueFilters) =>
     provider: filters.provider,
     contentType: filters.contentType,
     status: filters.status,
+    environment: filters.environment,
+    classification: filters.classification,
   }).toString();
 
 export const revenueApiSlice = apiSlice.injectEndpoints({

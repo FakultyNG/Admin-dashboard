@@ -4,6 +4,8 @@ export type RevenueProvider = "all" | "apple" | "google";
 export type RevenueContentType =
   "all" | "movie" | "series" | "music-video" | "skit";
 export type RevenueStatus = "all" | "verified" | "revoked";
+export type RevenueEnvironment = "production" | "test" | "all";
+export type RevenueClassification = "sales" | "duplicates" | "all";
 export type RevenuePricingEvidence =
   | "store-confirmed"
   | "regional-estimate"
@@ -20,6 +22,8 @@ export interface RevenueFilters {
   provider: RevenueProvider;
   contentType: RevenueContentType;
   status: RevenueStatus;
+  environment: RevenueEnvironment;
+  classification: RevenueClassification;
 }
 
 export interface RevenueMoneyTotals {
@@ -50,6 +54,10 @@ export interface RevenueTitleRow {
 export interface RevenueOverviewResponse extends IGeneric {
   data: {
     periodDays: number;
+    scope: {
+      environment: RevenueEnvironment;
+      classification: RevenueClassification;
+    };
     summary: {
       purchases: number;
       refunds: number;
@@ -60,6 +68,14 @@ export interface RevenueOverviewResponse extends IGeneric {
       regionalEstimateTotalsByCurrency: RevenueMoneyTotals[];
       referenceTotalsByCurrency: RevenueMoneyTotals[];
       pricingEvidence: RevenuePricingEvidenceCounts;
+      settledTransactions: number;
+      settlementTotalsByCurrency: Array<{
+        currency: string;
+        customerGrossAmount: number;
+        storeFeeAmount: number;
+        taxAmount: number;
+        netProceedsAmount: number;
+      }>;
     };
     titles: RevenueTitleRow[];
   };
@@ -93,6 +109,8 @@ export interface RevenueTransaction {
   transactionId: string;
   storeOrderId: string | null;
   environment: string | null;
+  isTestTransaction: boolean;
+  classification: "sale" | "duplicate-active-entitlement";
   storefront: string | null;
   purchasedAt: string;
   currency: string;
@@ -101,6 +119,16 @@ export interface RevenueTransaction {
     pricingSource: "store" | "regional-catalog" | "reference";
   };
   pricingEvidence: RevenuePricingEvidence;
+  settlement: {
+    source: "apple-financial-report" | "google-financial-report";
+    currency: string;
+    customerGrossAmount?: number;
+    storeFeeAmount?: number;
+    taxAmount?: number;
+    netProceedsAmount: number;
+    reportPeriod?: string;
+    importedAt?: string;
+  } | null;
   estimated: boolean;
 }
 
