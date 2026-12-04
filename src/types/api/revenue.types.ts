@@ -4,6 +4,16 @@ export type RevenueProvider = "all" | "apple" | "google";
 export type RevenueContentType =
   "all" | "movie" | "series" | "music-video" | "skit";
 export type RevenueStatus = "all" | "verified" | "revoked";
+export type RevenuePricingEvidence =
+  | "store-confirmed"
+  | "regional-estimate"
+  | "reference";
+
+export interface RevenuePricingEvidenceCounts {
+  confirmed: number;
+  regionalEstimate: number;
+  reference: number;
+}
 
 export interface RevenueFilters {
   days: number;
@@ -32,7 +42,9 @@ export interface RevenueTitleRow {
   uniqueBuyers: number;
   providers: { apple: number; google: number };
   totalsByCurrency: RevenueMoneyTotals[];
+  pricingEvidence: RevenuePricingEvidenceCounts;
   hasHistoricalEstimates: boolean;
+  hasUnconfirmedPricing: boolean;
 }
 
 export interface RevenueOverviewResponse extends IGeneric {
@@ -44,6 +56,10 @@ export interface RevenueOverviewResponse extends IGeneric {
       uniqueBuyers: number;
       purchasedTitles: number;
       totalsByCurrency: RevenueMoneyTotals[];
+      confirmedTotalsByCurrency: RevenueMoneyTotals[];
+      regionalEstimateTotalsByCurrency: RevenueMoneyTotals[];
+      referenceTotalsByCurrency: RevenueMoneyTotals[];
+      pricingEvidence: RevenuePricingEvidenceCounts;
     };
     titles: RevenueTitleRow[];
   };
@@ -77,12 +93,14 @@ export interface RevenueTransaction {
   transactionId: string;
   storeOrderId: string | null;
   environment: string | null;
+  storefront: string | null;
   purchasedAt: string;
   currency: string;
   accounting: RevenueMoneyTotals & {
     source: "purchase" | "historical-estimate";
-    pricingSource: "store" | "reference";
+    pricingSource: "store" | "regional-catalog" | "reference";
   };
+  pricingEvidence: RevenuePricingEvidence;
   estimated: boolean;
 }
 

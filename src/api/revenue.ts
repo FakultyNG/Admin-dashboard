@@ -6,6 +6,7 @@ import {
   RevenueSettings,
   RevenueSettingsResponse,
 } from "@/types/api/revenue.types";
+import { IGeneric } from "@/types/api/auth.types";
 
 const authHeaders = () => ({
   "superadmin-auth": `${localStorage.getItem("superadmin_token")}`,
@@ -46,6 +47,23 @@ export const revenueApiSlice = apiSlice.injectEndpoints({
         body,
       }),
     }),
+    reconcileRevenuePricing: builder.mutation<
+      IGeneric & {
+        data: {
+          scanned: number;
+          confirmed: number;
+          regionalEstimates: number;
+          unresolved: number;
+        };
+      },
+      void
+    >({
+      query: () => ({
+        url: "superadmin/revenue/reconcile-pricing",
+        method: "POST",
+        headers: authHeaders(),
+      }),
+    }),
     getRevenueContentDetail: builder.query<
       RevenueContentDetailResponse,
       { videoId: string; filters: RevenueFilters }
@@ -63,6 +81,7 @@ export const {
   useGetRevenueOverviewQuery,
   useGetRevenueSettingsQuery,
   useUpdateRevenueSettingsMutation,
+  useReconcileRevenuePricingMutation,
   useGetRevenueContentDetailQuery,
 } = revenueApiSlice;
 
