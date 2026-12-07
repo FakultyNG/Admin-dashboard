@@ -76,8 +76,32 @@ export interface RevenueOverviewResponse extends IGeneric {
         taxAmount: number;
         netProceedsAmount: number;
       }>;
+      statementTotalsByCurrency: Array<{
+        currency: string;
+        grossCredits: number;
+        storeFees: number;
+        taxes: number;
+        adjustments: number;
+        netAmount: number;
+      }>;
     };
     titles: RevenueTitleRow[];
+    statementEntries: Array<{
+      id: string;
+      provider: "apple" | "google";
+      transactionDate: string;
+      description: string;
+      amount: number;
+      currency: string;
+      entryType: "gross-credit" | "store-fee" | "tax" | "adjustment";
+      contentScope: "movie" | "season" | "unknown";
+      isTestTransaction: boolean;
+      source:
+        | "google-play-statement"
+        | "apple-financial-report"
+        | "manual";
+      note: string;
+    }>;
   };
 }
 
