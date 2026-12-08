@@ -14,7 +14,6 @@ import { MAIN_API_BASE_URL } from "@/config/api";
 import {
   RevenueFilters,
   RevenueMoneyTotals,
-  RevenueOverviewResponse,
   RevenuePricingEvidence,
   RevenueSettings,
   RevenueTitleRow,
@@ -169,107 +168,6 @@ function SettlementSummary({
         </div>
       </dl>
     </article>
-  );
-}
-
-function StatementSummary({
-  total,
-}: {
-  total: {
-    currency: string;
-    grossCredits: number;
-    storeFees: number;
-    taxes: number;
-    adjustments: number;
-    netAmount: number;
-  };
-}) {
-  return (
-    <article className="rounded-xl border border-sky-400/20 bg-sky-400/[0.04] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.12em] text-sky-300">
-            Statement net
-          </p>
-          <p className="mt-1 text-xl font-semibold text-white">
-            {money(total.currency, total.netAmount)}
-          </p>
-        </div>
-        <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
-          Test data
-        </span>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-        <div><dt className="text-slate-500">Gross credits</dt><dd className="mt-0.5 text-slate-200">{money(total.currency, total.grossCredits)}</dd></div>
-        <div><dt className="text-slate-500">Store fees</dt><dd className="mt-0.5 text-slate-200">{money(total.currency, total.storeFees)}</dd></div>
-        <div><dt className="text-slate-500">Tax</dt><dd className="mt-0.5 text-slate-200">{money(total.currency, total.taxes)}</dd></div>
-        <div><dt className="text-slate-500">Adjustments</dt><dd className="mt-0.5 text-slate-200">{money(total.currency, total.adjustments)}</dd></div>
-      </dl>
-    </article>
-  );
-}
-
-function StatementLedger({
-  entries,
-}: {
-  entries: NonNullable<RevenueOverviewResponse["data"]>["statementEntries"];
-}) {
-  if (!entries.length) return null;
-  const labels = {
-    "gross-credit": "Gross credit",
-    "store-fee": "Store fee",
-    tax: "Tax",
-    adjustment: "Adjustment",
-  } as const;
-
-  return (
-    <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0f131a]">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Provider statement ledger</h2>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            Exact credits and debits from provider documents. These rows do not increase purchase counts.
-          </p>
-        </div>
-        <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">
-          Test payments
-        </span>
-      </div>
-      <div className="divide-y divide-white/[0.07] md:hidden">
-        {entries.map((entry) => (
-          <article key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-            <div className="min-w-0">
-              <p className="truncate font-medium text-white">{labels[entry.entryType]}</p>
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                {new Date(entry.transactionDate).toLocaleDateString()} · Movie · Google Play
-              </p>
-            </div>
-            <p className={`whitespace-nowrap font-semibold ${entry.amount < 0 ? "text-rose-300" : "text-emerald-300"}`}>
-              {money(entry.currency, entry.amount)}
-            </p>
-          </article>
-        ))}
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[680px] text-left text-xs">
-          <thead className="bg-white/[0.025] text-[10px] uppercase tracking-wide text-slate-500">
-            <tr><th className="px-4 py-2.5">Date</th><th>Description</th><th>Scope</th><th>Entry</th><th>Environment</th><th className="pr-4 text-right">Amount</th></tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id} className="border-t border-white/[0.07] text-slate-300">
-                <td className="whitespace-nowrap px-4 py-3">{new Date(entry.transactionDate).toLocaleDateString()}</td>
-                <td>{entry.description}</td>
-                <td className="capitalize">{entry.contentScope}</td>
-                <td>{labels[entry.entryType]}</td>
-                <td><span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200">Test</span></td>
-                <td className={`whitespace-nowrap pr-4 text-right font-semibold ${entry.amount < 0 ? "text-rose-300" : "text-emerald-300"}`}>{money(entry.currency, entry.amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 
@@ -506,21 +404,6 @@ export default function RevenuePage() {
           </div>
         </section>
       ) : null}
-      {report?.summary.statementTotalsByCurrency.length ? (
-        <section className="mt-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-semibold text-white">Imported provider statement</h2>
-              <p className="mt-0.5 text-[10px] text-slate-500">Statement amounts are kept separate from purchase-derived estimates.</p>
-            </div>
-            <p className="text-[10px] text-slate-500">{number.format(report.statementEntries.length)} ledger entries</p>
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            {report.summary.statementTotalsByCurrency.map((total) => <StatementSummary key={total.currency} total={total} />)}
-          </div>
-        </section>
-      ) : null}
-      {report ? <StatementLedger entries={report.statementEntries} /> : null}
       <div className="mt-4"><SettingsPanel settings={settings} saving={savingSettings} reconciling={reconciling} onSave={saveSettings} onReconcile={refreshPricing} /></div>
       <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0f131a]">
         <div className="border-b border-white/10 px-4 py-3"><h2 className="text-sm font-semibold text-white">Purchases by title</h2><p className="mt-0.5 text-[11px] text-slate-500">Series combine seasons. Open a title for season and transaction details.</p></div>
