@@ -59,6 +59,43 @@ export const updateCardDetailsSetting = (updates: {
     api.put('/superadmin/platform-settings/card-details', updates),
   )
 
+export type SplashSoundSetting = {
+  enabled: boolean
+  soundName: string | null
+  soundUrl: string | null
+  version: string
+  updatedAt?: string
+}
+
+type SplashSoundResponse = {
+  status: number
+  message: string
+  data: SplashSoundSetting
+}
+
+export const getSplashSoundSetting = () =>
+  apiCall<SplashSoundResponse>(api =>
+    api.get('/superadmin/platform-settings/splash-sound'),
+  )
+
+export const updateSplashSoundEnabled = (enabled: boolean) =>
+  apiCall<SplashSoundResponse>(api =>
+    api.put('/superadmin/platform-settings/splash-sound', {enabled}),
+  )
+
+export const uploadSplashSound = (sound: File) => {
+  const formData = new FormData()
+  formData.append('sound', sound)
+  return apiCall<SplashSoundResponse>(api =>
+    api.post('/superadmin/platform-settings/splash-sound', formData),
+  )
+}
+
+export const restoreBundledSplashSound = () =>
+  apiCall<SplashSoundResponse>(api =>
+    api.delete('/superadmin/platform-settings/splash-sound'),
+  )
+
 type GiftCardAuthorizationStatusResponse = {
   status: number
   message: string

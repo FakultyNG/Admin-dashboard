@@ -19,10 +19,15 @@ import {
   getCardDetailsSetting,
   getGuestAccessSetting,
   getLiveAccessSetting,
+  getSplashSoundSetting,
+  restoreBundledSplashSound,
+  uploadSplashSound,
   updateGuestAccessSetting,
   updateCardDetailsSetting,
   updateLiveAccessSetting,
+  updateSplashSoundEnabled,
   type LiveAccessSetting,
+  type SplashSoundSetting,
 } from '@/api/platformSettings.api'
 import { toast } from 'react-toastify'
 
@@ -90,6 +95,14 @@ export default function page() {
   const [cardDetails, setCardDetails] = useState({homeEnabled: true, libraryEnabled: true})
   const [loadingCardDetails, setLoadingCardDetails] = useState(true)
   const [savingCardDetails, setSavingCardDetails] = useState(false)
+  const [splashSound, setSplashSound] = useState<SplashSoundSetting>({
+    enabled: true,
+    soundName: null,
+    soundUrl: null,
+    version: 'bundled',
+  })
+  const [loadingSplashSound, setLoadingSplashSound] = useState(true)
+  const [savingSplashSound, setSavingSplashSound] = useState(false)
 
 
   function handleInput(e: React.ChangeEvent<HTMLInputElement>, type?: string) {
@@ -146,6 +159,14 @@ export default function page() {
       }
       setLoadingCardDetails(false)
     })
+    getSplashSoundSetting().then(response => {
+      if (response.ok && response.data?.data) {
+        setSplashSound(response.data.data)
+      } else {
+        toast('Could not load the splash sound setting', {type: 'error'})
+      }
+      setLoadingSplashSound(false)
+    })
   }, [])
 
   const toggleLiveAccess = async () => {
@@ -180,6 +201,53 @@ export default function page() {
       return
     }
     setCardDetails(response.data.data)
+    toast(response.data.message, {type: 'success'})
+  }
+
+  const toggleSplashSound = async () => {
+    if (loadingSplashSound || savingSplashSound) return
+    setSavingSplashSound(true)
+    const response = await updateSplashSoundEnabled(!splashSound.enabled)
+    setSavingSplashSound(false)
+    if (!response.ok || !response.data?.data) {
+      toast(response.data?.message || 'Could not update splash sound', {type: 'error'})
+      return
+    }
+    setSplashSound(response.data.data)
+    toast(response.data.message, {type: 'success'})
+  }
+
+  const replaceSplashSound = async (file?: File) => {
+    if (!file || savingSplashSound) return
+    if (!file.type.startsWith('audio/')) {
+      toast('Choose an MP3 or MPEG audio file', {type: 'error'})
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Splash audio must be 5 MB or smaller', {type: 'error'})
+      return
+    }
+    setSavingSplashSound(true)
+    const response = await uploadSplashSound(file)
+    setSavingSplashSound(false)
+    if (!response.ok || !response.data?.data) {
+      toast(response.data?.message || 'Could not replace splash sound', {type: 'error'})
+      return
+    }
+    setSplashSound(response.data.data)
+    toast('Splash sound replaced. The app will cache it for the next launch.', {type: 'success'})
+  }
+
+  const restoreSplashSound = async () => {
+    if (savingSplashSound || !window.confirm('Restore the bundled Reeplay sonic sound?')) return
+    setSavingSplashSound(true)
+    const response = await restoreBundledSplashSound()
+    setSavingSplashSound(false)
+    if (!response.ok || !response.data?.data) {
+      toast(response.data?.message || 'Could not restore the bundled sound', {type: 'error'})
+      return
+    }
+    setSplashSound(response.data.data)
     toast(response.data.message, {type: 'success'})
   }
 
@@ -664,6 +732,48 @@ export default function page() {
                       </span>
                     </button>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#111319] p-5 sm:p-6">
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-grey_500">Brand startup</p>
+                  <h2 className="mt-2 text-xl font-medium text-white">Splash logo sound</h2>
+                  <p className="mt-2 text-sm leading-6 text-grey_500">
+                    Plays with the 3.4-second Reeplay logo animation. Replacements are downloaded in the background and used from the next app launch.
+                  </p>
+                  <p className="mt-3 text-xs text-grey_700">
+                    Current: {splashSound.soundName || 'Bundled Reeplay sonic'}
+                  </p>
+                  {splashSound.soundUrl ? (
+                    <audio key={splashSound.version} controls preload="none" className="mt-4 h-9 max-w-full" src={splashSound.soundUrl} />
+                  ) : null}
+                </div>
+
+                <div className="flex min-w-[250px] flex-col gap-3">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={splashSound.enabled}
+                    disabled={loadingSplashSound || savingSplashSound}
+                    onClick={toggleSplashSound}
+                    className="flex items-center justify-between gap-4 rounded-full border border-white/10 bg-black/30 px-4 py-3 text-sm font-medium text-white transition hover:border-white/20 disabled:cursor-wait disabled:opacity-60">
+                    <span>{savingSplashSound ? 'Saving…' : splashSound.enabled ? 'Sound is on' : 'Sound is off'}</span>
+                    <span className={`relative h-7 w-12 rounded-full transition-colors ${splashSound.enabled ? 'bg-[#EE2726]' : 'bg-[#343741]'}`}>
+                      <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${splashSound.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </span>
+                  </button>
+                  <label className="cursor-pointer rounded-xl bg-[#EE2726] px-4 py-3 text-center text-sm font-medium text-white transition hover:bg-[#ff3b3a]">
+                    {savingSplashSound ? 'Uploading…' : 'Replace sound'}
+                    <input type="file" className="hidden" accept="audio/mpeg,audio/mp3,.mp3,.mpeg" disabled={savingSplashSound} onChange={event => { void replaceSplashSound(event.target.files?.[0]); event.currentTarget.value = '' }} />
+                  </label>
+                  {splashSound.soundUrl ? (
+                    <button type="button" disabled={savingSplashSound} onClick={() => void restoreSplashSound()} className="rounded-xl border border-white/10 px-4 py-3 text-sm text-grey_500 transition hover:border-white/20 hover:text-white disabled:opacity-60">
+                      Restore bundled sound
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </div>
