@@ -1,11 +1,13 @@
 import { roboto_400, roboto_500 } from "@/config/fonts";
 import Image from "next/image";
 import { CustomInput } from "./AppLayout";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { broadcastNotification } from "@/api/notification.api";
 import { toast } from "react-toastify";
 import PosterUploadGuide from "./PosterUploadGuide";
+import { getAllUsers } from "@/api/userRPSlice";
+import { IUser } from "@/types/api/users.types";
 
 type BackProps = {
     onBack : () => void
@@ -13,10 +15,7 @@ type BackProps = {
 
 const audiences = [
     {value: "all", label: "Everyone", help: "All users who allow notifications."},
-    {value: "new_arrivals", label: "New arrivals", help: "Users interested in newly available library content."},
-    {value: "upcoming_events", label: "Upcoming content", help: "Users interested in scheduled films, series and events."},
-    {value: "live_channels", label: "Live channels", help: "Users interested in live-now and channel announcements."},
-    {value: "new_services", label: "New services", help: "Users interested in Reeplay product and feature updates."},
+    {value: "selected", label: "Selected users", help: "Choose one or more users by name or email."},
 ] as const;
 
 export default function ModalNotificationBox ({onBack} : BackProps) {
@@ -25,7 +24,31 @@ export default function ModalNotificationBox ({onBack} : BackProps) {
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [isSending, setIsSending] = useState(false);
-    const [audience, setAudience] = useState<(typeof audiences)[number]["value"]>("all");
+    const [audience, setAudience] = useState<"all" | "selected">("all");
+    const [users, setUsers] = useState<IUser[]>([]);
+    const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+    const [userSearch, setUserSearch] = useState("");
+    const [usersLoading, setUsersLoading] = useState(false);
+
+    useEffect(() => {
+      if (audience !== "selected" || users.length > 0) return;
+      setUsersLoading(true);
+      void getAllUsers({limit: 100, page: 1})
+        .then(response => {
+          if (response.ok && response.data) setUsers(response.data.data);
+          else toast(response.data?.message || "Could not load users", {type: "error"});
+        })
+        .catch(() => toast("Could not load users", {type: "error"}))
+        .finally(() => setUsersLoading(false));
+    }, [audience, users.length]);
+
+    const filteredUsers = useMemo(() => {
+      const query = userSearch.trim().toLowerCase();
+      if (!query) return users;
+      return users.filter(user =>
+        `${user.fullname} ${user.email}`.toLowerCase().includes(query),
+      );
+    }, [userSearch, users]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -44,6 +67,10 @@ export default function ModalNotificationBox ({onBack} : BackProps) {
 
     const handleSend = async () => {
       if (!title.trim() || !message.trim() || isSending) return;
+      if (audience === "selected" && selectedUserIds.length === 0) {
+        toast("Select at least one user", {type: "error"});
+        return;
+      }
 
       try {
         setIsSending(true);
@@ -52,6 +79,7 @@ export default function ModalNotificationBox ({onBack} : BackProps) {
           body: message.trim(),
           photo: imageFile,
           audience,
+          selectedUserIds,
         });
 
         if (!response.ok) {
@@ -99,7 +127,11 @@ export default function ModalNotificationBox ({onBack} : BackProps) {
                 <select
                     id="audience"
                     value={audience}
-                    onChange={event => setAudience(event.target.value as typeof audience)}
+                    onChange={event => {
+                      const value = event.target.value as "all" | "selected";
+                      setAudience(value);
+                      if (value === "all") setSelectedUserIds([]);
+                    }}
                     className="h-11 w-full rounded-lg border border-white/10 bg-[#10131a] px-3 text-sm text-white outline-none focus:border-red"
                 >
                     {audiences.map(option => (
@@ -107,8 +139,36 @@ export default function ModalNotificationBox ({onBack} : BackProps) {
                     ))}
                 </select>
                 <p className="mb-5 mt-2 text-xs leading-5 text-slate-400">
-                    {audiences.find(option => option.value === audience)?.help}
+                    {audience === "all" ? audiences[0].help : "Choose one or more users by name or email."}
                 </p>
+                {audience === "selected" && (
+                  <div className="mb-5 rounded-lg border border-white/10 bg-[#10131a] p-3">
+                    <input
+                      value={userSearch}
+                      onChange={event => setUserSearch(event.target.value)}
+                      placeholder="Search users by name or email"
+                      className="mb-2 h-10 w-full rounded border border-white/10 bg-transparent px-3 text-sm text-white outline-none"
+                    />
+                    <div className="max-h-40 space-y-1 overflow-y-auto">
+                      {usersLoading && <p className="text-xs text-slate-400">Loading users…</p>}
+                      {!usersLoading && filteredUsers.map(user => {
+                        const checked = selectedUserIds.includes(user._id);
+                        return (
+                          <label key={user._id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-white hover:bg-white/[0.06]">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => setSelectedUserIds(previous => checked ? previous.filter(id => id !== user._id) : [...previous, user._id])}
+                            />
+                            <span className="min-w-0 truncate">{user.fullname} · {user.email}</span>
+                          </label>
+                        );
+                      })}
+                      {!usersLoading && filteredUsers.length === 0 && <p className="text-xs text-slate-400">No users found.</p>}
+                    </div>
+                    <p className="mt-2 text-[11px] text-slate-500">{selectedUserIds.length} selected</p>
+                  </div>
+                )}
                 <label htmlFor="title" className={`${roboto_500.className} mb-2 block text-xs font-medium text-slate-400`}>
                     TITLE *
                 </label>
