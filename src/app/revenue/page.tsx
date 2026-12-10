@@ -8,6 +8,7 @@ import {
   useGetRevenueOverviewQuery,
   useGetRevenueSettingsQuery,
   useReconcileRevenuePricingMutation,
+  useUpdateRevenueTransactionTaxMutation,
   useUpdateRevenueSettingsMutation,
 } from "@/api/revenue";
 import { MAIN_API_BASE_URL } from "@/config/api";
@@ -100,7 +101,7 @@ function Metric({ label, value, note }: { label: string; value: string; note?: s
 
 function CurrencySummary({ total, evidence }: { total: RevenueMoneyTotals; evidence: RevenuePricingEvidence }) {
   const allocations = [
-    ["Tax estimate", total.taxAmount],
+    ["VAT", total.taxAmount],
     ["Store fee", total.storeFeeAmount],
     ["Reeplay", total.reeplayAmount],
     ["Content owner", total.contentOwnerAmount],
@@ -188,7 +189,7 @@ function SettingsPanel({
   useEffect(() => setForm(settings), [settings]);
   const allocationTotal = form.reeplayPercent + form.contentOwnerPercent + form.distributorPercent;
   const fields: Array<{ key: keyof RevenueSettings; label: string }> = [
-    { key: "taxPercent", label: "Tax estimate" },
+    { key: "taxPercent", label: "Default VAT" },
     { key: "appleStoreFeePercent", label: "Apple fee" },
     { key: "googleStoreFeePercent", label: "Google fee" },
     { key: "reeplayPercent", label: "Reeplay share" },
@@ -235,7 +236,7 @@ function SettingsPanel({
         </div>
       </div>
       <p className="mt-2 text-[11px] leading-5 text-slate-500">
-        Store fees and tax remain reconciliation assumptions. Refreshing prices upgrades unresolved records without converting USD using live exchange rates.
+        Default VAT applies only when the store does not provide a transaction tax value. Individual VAT amounts can be corrected from each title’s purchase details without changing the original store currency.
       </p>
     </details>
   );
@@ -251,6 +252,24 @@ function MoneyCell({ row }: { row: RevenueTitleRow }) {
 }
 
 function TransactionCard({ transaction }: { transaction: RevenueTransaction }) {
+  const [taxAmount, setTaxAmount] = useState(String(transaction.accounting.taxAmount ?? 0));
+  const [updateTax, { isLoading }] = useUpdateRevenueTransactionTaxMutation();
+  useEffect(() => setTaxAmount(String(transaction.accounting.taxAmount ?? 0)), [transaction.accounting.taxAmount]);
+  const saveTax = async () => {
+    const value = Number(taxAmount);
+    if (!Number.isFinite(value) || value < 0 || value > transaction.accounting.grossAmount) {
+      toast.error("VAT must be between zero and the gross amount");
+      return;
+    }
+    try {
+      await updateTax({ purchaseId: transaction.id, taxAmount: value }).unwrap();
+      toast.success("VAT updated");
+    } catch (error: any) {
+      toast.error(error?.data?.message ?? "VAT could not be updated");
+    }
+  };
+  const country = transaction.country?.value ?? transaction.storefront ?? "Unknown";
+  const countrySource = transaction.country?.source ?? (transaction.storefront ? "provider" : "unknown");
   return (
     <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs">
       <div className="flex items-start justify-between gap-3">
@@ -260,16 +279,22 @@ function TransactionCard({ transaction }: { transaction: RevenueTransaction }) {
       <dl className="mt-3 grid grid-cols-2 gap-2 text-slate-400">
         <div><dt>Gross</dt><dd className="text-slate-200">{money(transaction.currency, transaction.accounting.grossAmount)}</dd></div>
         <div><dt>Net estimate</dt><dd className="text-slate-200">{money(transaction.currency, transaction.accounting.distributableAmount)}</dd></div>
-        <div><dt>Store</dt><dd className="capitalize text-slate-200">{transaction.provider} {transaction.storefront ? `· ${transaction.storefront}` : ""}</dd><dd className="mt-0.5 text-[10px] text-slate-500">{transaction.isTestTransaction ? "Test" : "Production"} · {transaction.classification === "duplicate-active-entitlement" ? "Duplicate review" : "Sale"}</dd></div>
+        <div><dt>VAT</dt><dd className="text-slate-200">{money(transaction.currency, transaction.accounting.taxAmount)}</dd></div>
+        <div><dt>Storefront</dt><dd className="capitalize text-slate-200">{transaction.provider} · {country}</dd><dd className="mt-0.5 text-[10px] text-slate-500">{countrySource === "provider" ? "Provider country" : countrySource === "currency-estimate" ? "Currency estimate" : "Country unavailable"}</dd></div>
         <div><dt>Date</dt><dd className="text-slate-200">{new Date(transaction.purchasedAt).toLocaleDateString()}</dd></div>
       </dl>
+      <div className="mt-3 flex items-end gap-2 border-t border-white/10 pt-3">
+        <label className="min-w-0 flex-1 text-[10px] text-slate-500">Edit VAT ({transaction.currency})<input type="number" min="0" step="0.01" value={taxAmount} onChange={(event) => setTaxAmount(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-xs text-white outline-none focus:border-red-500/60" /></label>
+        <button type="button" disabled={isLoading} onClick={() => void saveTax()} className="rounded-lg bg-red_500 px-3 py-2 text-xs font-medium text-white disabled:opacity-50">{isLoading ? "Saving…" : "Save VAT"}</button>
+      </div>
       <p className="mt-3 break-all border-t border-white/10 pt-2 text-[10px] text-slate-500">{transaction.storeOrderId ?? transaction.transactionId}</p>
     </article>
   );
 }
 
 function DetailDrawer({ videoId, filters, onClose }: { videoId: string; filters: RevenueFilters; onClose: () => void }) {
-  const { data, isLoading, isError } = useGetRevenueContentDetailQuery({ videoId, filters });
+  const { data, isLoading, isError, refetch } = useGetRevenueContentDetailQuery({ videoId, filters });
+  const [updateTax, { isLoading: savingTax }] = useUpdateRevenueTransactionTaxMutation();
   const detail = data?.data;
 
   useEffect(() => {
@@ -279,6 +304,21 @@ function DetailDrawer({ videoId, filters, onClose }: { videoId: string; filters:
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
+
+  const saveTax = async (transaction: RevenueTransaction, value: string) => {
+    const taxAmount = Number(value);
+    if (!Number.isFinite(taxAmount) || taxAmount < 0 || taxAmount > transaction.accounting.grossAmount) {
+      toast.error("VAT must be between zero and the gross amount");
+      return;
+    }
+    try {
+      await updateTax({ purchaseId: transaction.id, taxAmount }).unwrap();
+      await refetch();
+      toast.success("VAT updated");
+    } catch (error: any) {
+      toast.error(error?.data?.message ?? "VAT could not be updated");
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/70 sm:items-stretch sm:justify-end" role="dialog" aria-modal="true" aria-labelledby="purchase-detail-title">
@@ -296,8 +336,8 @@ function DetailDrawer({ videoId, filters, onClose }: { videoId: string; filters:
             <div className="mt-5 grid gap-2 md:hidden">{detail.transactions.map((transaction) => <TransactionCard key={transaction.id} transaction={transaction} />)}</div>
             <div className="mt-5 hidden overflow-x-auto rounded-xl border border-white/10 md:block">
               <table className="w-full min-w-[720px] text-left text-xs">
-                <thead className="bg-white/[0.035] text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2.5">Date</th><th>Customer</th><th>Store</th><th>Evidence</th><th>Gross</th><th>Net estimate</th><th>Reference</th></tr></thead>
-                <tbody>{detail.transactions.map((transaction) => <tr key={transaction.id} className="border-t border-white/[0.07] text-slate-300"><td className="whitespace-nowrap px-3 py-3">{new Date(transaction.purchasedAt).toLocaleDateString()}</td><td className="max-w-[140px] pr-3"><p className="truncate text-white">{transaction.user?.name || "Unknown"}</p><p className="truncate text-[10px] text-slate-500">{transaction.user?.email}</p></td><td className="capitalize">{transaction.provider}<p className="text-[10px] uppercase text-slate-500">{transaction.storefront}</p><p className="text-[10px] text-slate-500">{transaction.isTestTransaction ? "Test" : "Production"} · {transaction.classification === "duplicate-active-entitlement" ? "Duplicate review" : "Sale"}</p></td><td><EvidenceBadge evidence={transaction.pricingEvidence} /></td><td>{money(transaction.currency, transaction.accounting.grossAmount)}</td><td>{money(transaction.currency, transaction.accounting.distributableAmount)}</td><td className="max-w-[120px] truncate pr-3 text-[10px] text-slate-500" title={transaction.storeOrderId ?? transaction.transactionId}>{transaction.storeOrderId ?? transaction.transactionId}</td></tr>)}</tbody>
+                <thead className="bg-white/[0.035] text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2.5">Date</th><th>Customer</th><th>Store / country</th><th>Gross</th><th>VAT</th><th>Net estimate</th><th>Adjust</th></tr></thead>
+                <tbody>{detail.transactions.map((transaction) => { const country = transaction.country?.value ?? transaction.storefront ?? "Unknown"; const countrySource = transaction.country?.source ?? (transaction.storefront ? "provider" : "unknown"); return <tr key={transaction.id} className="border-t border-white/[0.07] text-slate-300"><td className="whitespace-nowrap px-3 py-3">{new Date(transaction.purchasedAt).toLocaleDateString()}</td><td className="max-w-[140px] pr-3"><p className="truncate text-white">{transaction.user?.name || "Unknown"}</p><p className="truncate text-[10px] text-slate-500">{transaction.user?.email}</p></td><td className="capitalize">{transaction.provider}<p className="text-[10px] uppercase text-slate-500">{country}</p><p className="text-[10px] text-slate-500">{countrySource === "provider" ? "Provider country" : countrySource === "currency-estimate" ? "Estimated from currency" : "Unknown country"}</p></td><td>{money(transaction.currency, transaction.accounting.grossAmount)}</td><td>{money(transaction.currency, transaction.accounting.taxAmount)}</td><td>{money(transaction.currency, transaction.accounting.distributableAmount)}</td><td><div className="flex items-center gap-1"><input aria-label={`VAT for ${transaction.title}`} type="number" min="0" step="0.01" defaultValue={transaction.accounting.taxAmount} className="w-20 rounded border border-white/10 bg-black/20 px-1.5 py-1 text-[11px] text-white" onKeyDown={(event) => { if (event.key === "Enter") void saveTax(transaction, event.currentTarget.value); }} /><button type="button" disabled={savingTax} onClick={(event) => { const input = event.currentTarget.parentElement?.querySelector("input") as HTMLInputElement | null; if (input) void saveTax(transaction, input.value); }} className="rounded bg-white/10 px-2 py-1 text-[10px] text-white disabled:opacity-50">Save</button></div></td></tr>; })}</tbody>
               </table>
             </div>
             {!detail.transactions.length ? <p className="py-8 text-center text-xs text-slate-500">No matching purchases for this period.</p> : null}
@@ -381,14 +421,14 @@ export default function RevenuePage() {
   };
 
   return (
-    <div className="mx-auto min-h-full w-full min-w-0 max-w-[1500px] px-1 pb-10 text-white sm:px-2">
+    <div className="mx-auto min-h-full w-full min-w-0 max-w-6xl px-4 pb-10 text-white sm:px-6">
       <div className="mb-4 flex min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0"><p className="text-xs text-slate-500">App Store and Google Play purchase reconciliation</p>{hasUnconfirmed ? <p className="mt-1 text-[11px] text-amber-300">Regional estimates and reference prices are separated from store-confirmed amounts.</p> : null}</div>
         <FilterBar filters={filters} onChange={setFilters} onExport={exportCsv} />
       </div>
       {isError ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-100">Reconciliation data could not be loaded. <button type="button" onClick={() => void refetch()} className="underline">Try again</button></div> : null}
       {isLoading || isFetching ? <p className="mb-3 text-xs text-slate-500">Refreshing verified purchases…</p> : null}
-      {report ? <><div className="grid grid-cols-2 gap-2 lg:grid-cols-4"><Metric label="Verified purchases" value={number.format(report.summary.purchases)} /><Metric label="Revoked / refunded" value={number.format(report.summary.refunds)} /><Metric label="Unique buyers" value={number.format(report.summary.uniqueBuyers)} /><Metric label="Titles purchased" value={number.format(report.summary.purchasedTitles)} note={`Last ${report.periodDays} days`} /></div><div className="mt-3 grid gap-3 lg:grid-cols-2">{report.summary.confirmedTotalsByCurrency.map((total) => <CurrencySummary key={`confirmed-${total.currency}`} total={total} evidence="store-confirmed" />)}{report.summary.regionalEstimateTotalsByCurrency.map((total) => <CurrencySummary key={`regional-${total.currency}`} total={total} evidence="regional-estimate" />)}{report.summary.referenceTotalsByCurrency.map((total) => <CurrencySummary key={`reference-${total.currency}`} total={total} evidence="reference" />)}{!report.summary.totalsByCurrency.length ? <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">No verified purchase revenue in this period.</div> : null}</div></> : null}
+      {report ? <><div className="grid grid-cols-1 gap-2 sm:grid-cols-3"><Metric label="Verified purchases" value={number.format(report.summary.purchases)} note={`Last ${report.periodDays} days`} /><Metric label="Revoked / refunded" value={number.format(report.summary.refunds)} /><Metric label="Unique buyers" value={number.format(report.summary.uniqueBuyers)} /></div><div className="mt-3 grid gap-3 lg:grid-cols-2">{report.summary.confirmedTotalsByCurrency.map((total) => <CurrencySummary key={`confirmed-${total.currency}`} total={total} evidence="store-confirmed" />)}{report.summary.regionalEstimateTotalsByCurrency.map((total) => <CurrencySummary key={`regional-${total.currency}`} total={total} evidence="regional-estimate" />)}{report.summary.referenceTotalsByCurrency.map((total) => <CurrencySummary key={`reference-${total.currency}`} total={total} evidence="reference" />)}{!report.summary.totalsByCurrency.length ? <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">No verified purchase revenue in this period.</div> : null}</div></> : null}
       {report?.summary.settlementTotalsByCurrency.length ? (
         <section className="mt-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -406,7 +446,7 @@ export default function RevenuePage() {
       ) : null}
       <div className="mt-4"><SettingsPanel settings={settings} saving={savingSettings} reconciling={reconciling} onSave={saveSettings} onReconcile={refreshPricing} /></div>
       <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0f131a]">
-        <div className="border-b border-white/10 px-4 py-3"><h2 className="text-sm font-semibold text-white">Purchases by title</h2><p className="mt-0.5 text-[11px] text-slate-500">Series combine seasons. Open a title for season and transaction details.</p></div>
+        <div className="border-b border-white/10 px-4 py-3"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-white">Purchases by title</h2><span className="text-[11px] text-slate-500">{number.format(report?.summary.purchasedTitles ?? 0)} titles</span></div><p className="mt-0.5 text-[11px] text-slate-500">Series combine seasons. Open a title for season and transaction details.</p></div>
         <div className="grid gap-2 p-3 lg:hidden">{report?.titles.map((row) => <TitleCard key={row.videoId} row={row} onOpen={() => setSelectedVideoId(row.videoId)} />)}</div>
         <div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[820px] text-left text-xs"><thead className="bg-white/[0.025] text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-2.5">Title</th><th>Type</th><th>Purchases</th><th>Revoked</th><th>Buyers</th><th>Apple / Google</th><th>Gross</th><th>Evidence</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{report?.titles.map((row) => { const evidence: RevenuePricingEvidence = row.hasUnconfirmedPricing ? (row.pricingEvidence.regionalEstimate ? "regional-estimate" : "reference") : "store-confirmed"; return <tr key={row.videoId} className="border-t border-white/[0.07] text-slate-300"><td className="max-w-[220px] px-3 py-3"><p className="truncate font-medium text-white">{row.title}</p>{row.hasHistoricalEstimates ? <p className="mt-0.5 text-[10px] text-amber-300">Historical allocation</p> : null}</td><td className="capitalize">{row.contentType.replace("-", " ")}</td><td>{number.format(row.purchases)}</td><td>{number.format(row.refunds)}</td><td>{number.format(row.uniqueBuyers)}</td><td>{row.providers.apple} / {row.providers.google}</td><td><MoneyCell row={row} /></td><td><EvidenceBadge evidence={evidence} /></td><td className="pr-3 text-right"><button type="button" onClick={() => setSelectedVideoId(row.videoId)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] text-white hover:bg-white/5">View</button></td></tr>; })}</tbody></table></div>
         {report && !report.titles.length ? <p className="py-8 text-center text-xs text-slate-500">No matching title purchases were found.</p> : null}

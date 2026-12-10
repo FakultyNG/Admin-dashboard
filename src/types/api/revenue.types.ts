@@ -112,11 +112,13 @@ export interface RevenueTransaction {
   isTestTransaction: boolean;
   classification: "sale" | "duplicate-active-entitlement";
   storefront: string | null;
+  country: { value: string; code?: string | null; source: "provider" | "currency-estimate" | "unknown" };
   purchasedAt: string;
   currency: string;
   accounting: RevenueMoneyTotals & {
     source: "purchase" | "historical-estimate";
     pricingSource: "store" | "regional-catalog" | "reference";
+    taxSource?: "provider" | "default" | "manual";
   };
   pricingEvidence: RevenuePricingEvidence;
   settlement: {

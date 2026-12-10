@@ -5,6 +5,7 @@ import {
   RevenueOverviewResponse,
   RevenueSettings,
   RevenueSettingsResponse,
+  RevenueTransaction,
 } from "@/types/api/revenue.types";
 import { IGeneric } from "@/types/api/auth.types";
 
@@ -76,6 +77,17 @@ export const revenueApiSlice = apiSlice.injectEndpoints({
         headers: authHeaders(),
       }),
     }),
+    updateRevenueTransactionTax: builder.mutation<
+      IGeneric & { data: Pick<RevenueTransaction, "id" | "currency" | "accounting"> },
+      { purchaseId: string; taxAmount: number }
+    >({
+      query: ({ purchaseId, taxAmount }) => ({
+        url: `superadmin/revenue/transaction/${purchaseId}/tax`,
+        method: "PUT",
+        headers: authHeaders(),
+        body: { taxAmount },
+      }),
+    }),
   }),
 });
 
@@ -85,6 +97,7 @@ export const {
   useUpdateRevenueSettingsMutation,
   useReconcileRevenuePricingMutation,
   useGetRevenueContentDetailQuery,
+  useUpdateRevenueTransactionTaxMutation,
 } = revenueApiSlice;
 
 export { filterQuery as revenueFilterQuery };
