@@ -26,6 +26,10 @@ export interface ContentData {
   draft?: boolean;
   active?: boolean;
   showCardDetails?: boolean;
+  licensorEmail?: string | null;
+  ownerReportEnabled?: boolean;
+  ownerReportFrequency?: "daily" | "weekly" | "monthly";
+  ownerReportTimezone?: string;
 }
 
 export interface ContentFormData {

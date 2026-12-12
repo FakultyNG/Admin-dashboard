@@ -13,6 +13,7 @@ import {
   useGetTVShowsQuery,
   updateLiveActive,
 } from "@/api/liveSlice";
+import { updateOwnerReportSettings } from "@/api/contentOwnerReports";
 import { roboto_400, roboto_500 } from "@/config/fonts";
 import Lottie from "lottie-react";
 import Image from "next/image";
@@ -123,7 +124,16 @@ function SuperAdminComp() {
   const [searchClientParams, setSearchClient] = useState<string>("");
   const [clientList, setClientList] = useState<IClientsData[]>([]);
   const [client, setClient] = useState<IClientsData | null>(null);
-  const [startDate, setStartDate] = useState(() => trimIsoToMinutes(new Date().toISOString()));
+  const [startDate, setStartDate] = useState(() =>
+    trimIsoToMinutes(new Date().toISOString()),
+  );
+  const [licensorEmail, setLicensorEmail] = useState("");
+  const [ownerReportEnabled, setOwnerReportEnabled] = useState(false);
+  const [ownerReportFrequency, setOwnerReportFrequency] = useState<
+    "daily" | "weekly" | "monthly"
+  >("weekly");
+  const [ownerReportTimezone, setOwnerReportTimezone] =
+    useState("Africa/Lagos");
 
   const maxLength = 200;
   const {
@@ -133,10 +143,22 @@ function SuperAdminComp() {
     isSuccess,
     isLoading,
   } = useGetEventsQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
-  const { data: allChannels } = useGetChannelsQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
-  const { data: allTVShows } = useGetTVShowsQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
-  const { data: allPodcast } = useGetPodcastQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
-  const { data: allSport } = useGetSportQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
+  const { data: allChannels } = useGetChannelsQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    {},
+  );
+  const { data: allTVShows } = useGetTVShowsQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    {},
+  );
+  const { data: allPodcast } = useGetPodcastQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    {},
+  );
+  const { data: allSport } = useGetSportQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    {},
+  );
   const { data: categories, isSuccess: isSuccess_C } = useGetCategoryQuery(
     undefined,
     {},
@@ -195,14 +217,29 @@ function SuperAdminComp() {
       setLoading(true);
       const res =
         tab === "channels"
-          ? await getFetchChannels({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+          ? await getFetchChannels({
+              limit: ADMIN_LIST_PAGE_SIZE,
+              page: query ?? pg,
+            })
           : tab === "events"
-            ? await getFetchEvents({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+            ? await getFetchEvents({
+                limit: ADMIN_LIST_PAGE_SIZE,
+                page: query ?? pg,
+              })
             : tab === "podcasts"
-              ? await getFetchPodcast({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+              ? await getFetchPodcast({
+                  limit: ADMIN_LIST_PAGE_SIZE,
+                  page: query ?? pg,
+                })
               : tab === "sports"
-                ? await getFetchSport({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
-                : await getFetchTVShows({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg });
+                ? await getFetchSport({
+                    limit: ADMIN_LIST_PAGE_SIZE,
+                    page: query ?? pg,
+                  })
+                : await getFetchTVShows({
+                    limit: ADMIN_LIST_PAGE_SIZE,
+                    page: query ?? pg,
+                  });
       if (res.ok && res.data) {
         handleLiveList(res.data);
       } else {
@@ -219,30 +256,29 @@ function SuperAdminComp() {
     const categoryIds = selectedCategories
       .map((name) => cat_List.find((category) => category.name === name)?._id)
       .filter((id): id is string => Boolean(id));
-    const validationMessage =
-      !client
-        ? "Select a client."
-        : !title.trim()
-          ? "Enter a title."
-          : !location.trim()
-            ? "Enter a location."
-            : _class === "Select"
-              ? "Select a class."
-              : pg_M === "Select"
-                ? "Select a PG rating."
-                : !details.trim()
-                  ? "Enter the live content details."
-                  : categoryIds.length === 0
-                    ? "Select at least one category."
-                    : !coverImage?.file
-                      ? "Select a cover image."
-                      : isChannel && !image?.file
-                        ? "Select a channel logo."
-                        : !isChannel && !videoTrailer?.file
-                          ? "Select a video trailer."
-                          : Number(eventHours) <= 0
-                              ? "Enter a duration greater than zero."
-                              : null;
+    const validationMessage = !client
+      ? "Select a client."
+      : !title.trim()
+        ? "Enter a title."
+        : !location.trim()
+          ? "Enter a location."
+          : _class === "Select"
+            ? "Select a class."
+            : pg_M === "Select"
+              ? "Select a PG rating."
+              : !details.trim()
+                ? "Enter the live content details."
+                : categoryIds.length === 0
+                  ? "Select at least one category."
+                  : !coverImage?.file
+                    ? "Select a cover image."
+                    : isChannel && !image?.file
+                      ? "Select a channel logo."
+                      : !isChannel && !videoTrailer?.file
+                        ? "Select a video trailer."
+                        : Number(eventHours) <= 0
+                          ? "Enter a duration greater than zero."
+                          : null;
 
     if (validationMessage) {
       setFormError(validationMessage);
@@ -270,7 +306,36 @@ function SuperAdminComp() {
         upcoming: addToUpcoming,
 
         category: categoryIds,
+        licensorEmail: licensorEmail.trim() || null,
+        ownerReportEnabled: ownerReportEnabled && Boolean(licensorEmail.trim()),
+        ownerReportFrequency,
+        ownerReportTimezone,
       };
+
+      if (selectedEvent) {
+        const settings = await updateOwnerReportSettings(
+          "live",
+          selectedEvent._id,
+          {
+            licensorEmail: licensorEmail.trim(),
+            ownerReportEnabled:
+              ownerReportEnabled && Boolean(licensorEmail.trim()),
+            ownerReportFrequency,
+            ownerReportTimezone,
+          },
+        );
+        if (!settings.ok)
+          throw new Error(
+            settings.data?.message ||
+              "Owner report settings could not be saved",
+          );
+        toast("Live content owner report settings updated", {
+          type: "success",
+        });
+        setStage("main");
+        setEvent(null);
+        return;
+      }
 
       if (coverImage && coverImage.file)
         formdata.append("coverPhoto", coverImage.file);
@@ -283,15 +348,22 @@ function SuperAdminComp() {
       // console.log(res.data)
       if (res.ok && res.data) {
         if (isActive) {
-          const activeResponse = await updateLiveActive(res.data.data.liveId, true);
+          const activeResponse = await updateLiveActive(
+            res.data.data.liveId,
+            true,
+          );
           if (!activeResponse.ok) {
-            throw new Error(activeResponse.data?.message || "Live created but could not be activated");
+            throw new Error(
+              activeResponse.data?.message ||
+                "Live created but could not be activated",
+            );
           }
         }
         toast(`${res.data.message}`, { type: "success" });
         setStage("main");
       } else {
-        const message = res.data?.message || "Live content could not be created.";
+        const message =
+          res.data?.message || "Live content could not be created.";
         setFormError(message);
         toast(message, { type: "error" });
       }
@@ -393,11 +465,21 @@ function SuperAdminComp() {
       }
 
       setTitle(selectedEvent.title);
-      setClass(selectedEvent.vidClass === "exclusive" ? "premium" : selectedEvent.vidClass);
+      setClass(
+        selectedEvent.vidClass === "exclusive"
+          ? "premium"
+          : selectedEvent.vidClass,
+      );
       setPG_(selectedEvent.pg);
       setLocation(selectedEvent.location);
       setActive(selectedEvent.active);
       setDetails(selectedEvent.description);
+      setLicensorEmail(selectedEvent.licensorEmail ?? "");
+      setOwnerReportEnabled(Boolean(selectedEvent.ownerReportEnabled));
+      setOwnerReportFrequency(selectedEvent.ownerReportFrequency ?? "weekly");
+      setOwnerReportTimezone(
+        selectedEvent.ownerReportTimezone ?? "Africa/Lagos",
+      );
 
       const hrs = calculateRemainingEventHours(selectedEvent.expiry);
       setEventHours(formatAmount(hrs.toString()));
@@ -415,12 +497,14 @@ function SuperAdminComp() {
   useEffect(() => {
     if (categories) {
       const expectedLocation = LIVE_CATEGORY_LOCATION_BY_TAB[tab];
-      const liveCategories = categories.data.filter((x) =>
-        x.location === expectedLocation && x.active !== false,
+      const liveCategories = categories.data.filter(
+        (x) => x.location === expectedLocation && x.active !== false,
       );
       setCat_List(liveCategories);
-      setSelectedCategories(current =>
-        current.filter(name => liveCategories.some(category => category.name === name)),
+      setSelectedCategories((current) =>
+        current.filter((name) =>
+          liveCategories.some((category) => category.name === name),
+        ),
       );
     }
   }, [categories, isSuccess_C, tab]);
@@ -457,7 +541,11 @@ function SuperAdminComp() {
                 />
               </div>
 
-              <div className="admin-tablist" role="tablist" aria-label="Live content type">
+              <div
+                className="admin-tablist"
+                role="tablist"
+                aria-label="Live content type"
+              >
                 {TABS.map((x, i) => {
                   const active = x.toLowerCase() === tab;
                   return (
@@ -492,7 +580,9 @@ function SuperAdminComp() {
               >
                 <thead className="mb-3">
                   <tr>
-                    <th className="w-12"><SelectAllCheckbox group={`live-${tab}`} /></th>
+                    <th className="w-12">
+                      <SelectAllCheckbox group={`live-${tab}`} />
+                    </th>
                     {LIVE_TH.map((t, i) => {
                       return (
                         <th
@@ -512,7 +602,13 @@ function SuperAdminComp() {
                         key={indx}
                         className={`${roboto_400.className} text-white h-[110px]`}
                       >
-                        <td className="w-12"><RowCheckbox group={`live-${tab}`} value={tx._id} label={`Select ${tx.title}`} /></td>
+                        <td className="w-12">
+                          <RowCheckbox
+                            group={`live-${tab}`}
+                            value={tx._id}
+                            label={`Select ${tx.title}`}
+                          />
+                        </td>
                         <td className=" text-white py-2 w-[250px]" key={indx}>
                           <div className="flex items-center pl-2 py-1 pr-1 rounded w-fit ">
                             <SafeImage
@@ -638,7 +734,11 @@ function SuperAdminComp() {
             </div>
           </div>
 
-          <div className="admin-tablist mt-8" role="tablist" aria-label="Live content type">
+          <div
+            className="admin-tablist mt-8"
+            role="tablist"
+            aria-label="Live content type"
+          >
             {!selectedEvent &&
               TABS.map((x, i) => {
                 const active = x.toLowerCase() === tab;
@@ -774,10 +874,79 @@ function SuperAdminComp() {
                       </div>
                     </div>
 
+                    <div className="mt-6 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 w-[75%]">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <p
+                            className={`${roboto_500.className} font-medium text-white text-base`}
+                          >
+                            LICENSOR SALES REPORT
+                          </p>
+                          <p className="mt-1 text-xs text-grey_600">
+                            Private, view-only sales link.
+                          </p>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-grey_500">
+                          <input
+                            type="checkbox"
+                            checked={ownerReportEnabled}
+                            onChange={(e) =>
+                              setOwnerReportEnabled(e.target.checked)
+                            }
+                          />
+                          Enable
+                        </label>
+                      </div>
+                      <div className="mt-4 grid gap-4 md:grid-cols-3">
+                        <div>
+                          <label className="text-xs text-grey_500">
+                            Licensor email
+                          </label>
+                          <CustomInput
+                            type="email"
+                            value={licensorEmail}
+                            onChange={(e) => setLicensorEmail(e.target.value)}
+                            placeholder="owner@example.com"
+                            className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-grey_500">
+                            Frequency
+                          </label>
+                          <SelectInputForm
+                            placeholder={ownerReportFrequency}
+                            setType={(value) =>
+                              setOwnerReportFrequency(
+                                value as "daily" | "weekly" | "monthly",
+                              )
+                            }
+                            selectData={["daily", "weekly", "monthly"]}
+                            className="border-border_grey text-grey_500 rounded-sm mt-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-grey_500">
+                            Timezone
+                          </label>
+                          <CustomInput
+                            type="text"
+                            value={ownerReportTimezone}
+                            onChange={(e) =>
+                              setOwnerReportTimezone(e.target.value)
+                            }
+                            className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     {false && (
                       <div className="flex w-[75%] gap-5 lg:gap-14">
                         <div className="flex-1">
-                          <label className={`${roboto_500.className} text-base text-white`}>
+                          <label
+                            className={`${roboto_500.className} text-base text-white`}
+                          >
                             CURRENCY *
                           </label>
                           <SelectInputForm
@@ -789,7 +958,10 @@ function SuperAdminComp() {
                           />
                         </div>
                         <div className="flex-1">
-                          <label htmlFor="live-amount" className={`${roboto_500.className} text-base text-white`}>
+                          <label
+                            htmlFor="live-amount"
+                            className={`${roboto_500.className} text-base text-white`}
+                          >
                             PRICE *
                           </label>
                           <CustomInput
@@ -1019,8 +1191,12 @@ function SuperAdminComp() {
                   </div>
                   {cat_List.length === 0 && (
                     <p className="mt-2 text-sm text-amber-300">
-                      No active categories exist for {LIVE_CATEGORY_LOCATION_BY_TAB[tab]}.{" "}
-                      <Link href="/categories" className="font-medium text-red-300 underline underline-offset-2">
+                      No active categories exist for{" "}
+                      {LIVE_CATEGORY_LOCATION_BY_TAB[tab]}.{" "}
+                      <Link
+                        href="/categories"
+                        className="font-medium text-red-300 underline underline-offset-2"
+                      >
                         Add a live category
                       </Link>
                     </p>
@@ -1384,7 +1560,8 @@ function SuperAdminComp() {
               <span>
                 Show on Upcoming
                 <span className="mt-0.5 block text-xs text-grey_700">
-                  Makes this live item visible in the mobile app before it starts.
+                  Makes this live item visible in the mobile app before it
+                  starts.
                 </span>
               </span>
             </label>
@@ -1412,7 +1589,10 @@ function SuperAdminComp() {
                 }
               />
               {formError && (
-                <p role="alert" className="mt-2 min-w-[320px] text-sm text-red_500">
+                <p
+                  role="alert"
+                  className="mt-2 min-w-[320px] text-sm text-red_500"
+                >
                   {formError}
                 </p>
               )}

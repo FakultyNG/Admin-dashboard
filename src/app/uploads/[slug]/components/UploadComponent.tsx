@@ -144,14 +144,21 @@ export const AddComponent = ({
   );
   const [cardPortrait, setCardPortrait] = useState<IFile | null>(
     selectedMedia
-      ? { name: "", url: selectedMedia.cardPortraitPhoto || selectedMedia.portraitPhoto }
+      ? {
+          name: "",
+          url: selectedMedia.cardPortraitPhoto || selectedMedia.portraitPhoto,
+        }
       : null,
   );
   const [subtitleFile, setSubtitleFile] = useState<IFile | null>(null);
   const [videoTrailer, setVideoTrailer] = useState<IFile | null>(null);
   const [videoTrailer_2, setVideoTrailer_2] = useState<IFile | null>(null);
-  const [trailerDirectUploadId, setTrailerDirectUploadId] = useState<string | null>(null);
-  const [videoDirectUploadId, setVideoDirectUploadId] = useState<string | null>(null);
+  const [trailerDirectUploadId, setTrailerDirectUploadId] = useState<
+    string | null
+  >(null);
+  const [videoDirectUploadId, setVideoDirectUploadId] = useState<string | null>(
+    null,
+  );
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [thumbnailUrl_2, setThumbnailUrl_2] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -212,7 +219,21 @@ export const AddComponent = ({
   const [color, setColor] = useState<string>(
     selectedMedia ? selectedMedia.primaryColor : "#D9D9D9", // ✅ Added fallback default
   );
-  const [publishWhenReady, setPublishWhenReady] = useState(selectedMedia ? !selectedMedia.draft : true);
+  const [publishWhenReady, setPublishWhenReady] = useState(
+    selectedMedia ? !selectedMedia.draft : true,
+  );
+  const [licensorEmail, setLicensorEmail] = useState(
+    selectedMedia?.licensorEmail ?? "",
+  );
+  const [ownerReportEnabled, setOwnerReportEnabled] = useState(
+    Boolean(selectedMedia?.ownerReportEnabled),
+  );
+  const [ownerReportFrequency, setOwnerReportFrequency] = useState<
+    "daily" | "weekly" | "monthly"
+  >(selectedMedia?.ownerReportFrequency ?? "weekly");
+  const [ownerReportTimezone, setOwnerReportTimezone] = useState(
+    selectedMedia?.ownerReportTimezone ?? "Africa/Lagos",
+  );
   const { data: genries, isSuccess } = useGetGenreQuery(undefined, {});
   const { data: categories, isSuccess: isSuccess_C } = useGetCategoryQuery(
     undefined,
@@ -281,7 +302,8 @@ export const AddComponent = ({
     !cardPortrait && "row/card portrait poster",
     !portrait_L && "landscape poster",
     !color && "cover colour",
-    subtitleFile && subtitle_.toLowerCase().includes("select") &&
+    subtitleFile &&
+      subtitle_.toLowerCase().includes("select") &&
       "subtitle language",
   ].filter(Boolean) as string[];
 
@@ -303,7 +325,10 @@ export const AddComponent = ({
     }
   }
 
-  async function handleInput(e: React.ChangeEvent<HTMLInputElement>, type?: string) {
+  async function handleInput(
+    e: React.ChangeEvent<HTMLInputElement>,
+    type?: string,
+  ) {
     const files = e.target.files;
     if (files?.[0]) {
       if (type === "cover") {
@@ -333,7 +358,11 @@ export const AddComponent = ({
         video.preload = "metadata";
         video.src = videoObjectUrl;
         video.onloadedmetadata = () => {
-          if (type === "video" && Number.isFinite(video.duration) && video.duration > 0) {
+          if (
+            type === "video" &&
+            Number.isFinite(video.duration) &&
+            video.duration > 0
+          ) {
             setTime(formatVideoDuration(video.duration));
           }
           video.currentTime = Math.min(2, Math.max(video.duration / 2, 0));
@@ -472,7 +501,11 @@ export const AddComponent = ({
       setSeasonLoading(true);
       const res = await seriesButtonValidity(seriesId, "seasons");
       setDisabled(!res.ok);
-      setSeasonBlockReason(res.ok ? "" : (res.data?.message ?? "Add an episode to the latest season first."));
+      setSeasonBlockReason(
+        res.ok
+          ? ""
+          : (res.data?.message ?? "Add an episode to the latest season first."),
+      );
     } catch (error) {
       toast(`${error}`, { type: "error" });
     } finally {
@@ -486,7 +519,9 @@ export const AddComponent = ({
       const res = await getSubtitles({ id: selectedMedia._id, type: "vod" });
       if (!res.ok || !res.data) {
         setSRTArray([]);
-        toast(res.data?.message ?? "Subtitles could not be loaded.", { type: "error" });
+        toast(res.data?.message ?? "Subtitles could not be loaded.", {
+          type: "error",
+        });
         return;
       }
 
@@ -498,9 +533,14 @@ export const AddComponent = ({
       );
     } catch (error) {
       setSRTArray([]);
-      toast(error instanceof Error ? error.message : "Subtitles could not be loaded.", {
-        type: "error",
-      });
+      toast(
+        error instanceof Error
+          ? error.message
+          : "Subtitles could not be loaded.",
+        {
+          type: "error",
+        },
+      );
     }
   }
 
@@ -557,9 +597,12 @@ export const AddComponent = ({
         await handleFetchSubtitle();
       }
     } catch (error) {
-      toast(error instanceof Error ? error.message : "Subtitle upload failed.", {
-        type: "error",
-      });
+      toast(
+        error instanceof Error ? error.message : "Subtitle upload failed.",
+        {
+          type: "error",
+        },
+      );
     } finally {
       setSrtLoading(false);
     }
@@ -576,7 +619,9 @@ export const AddComponent = ({
         );
       } else {
         setSeasons([]);
-        toast(res.data?.message ?? "Seasons could not be loaded.", { type: "error" });
+        toast(res.data?.message ?? "Seasons could not be loaded.", {
+          type: "error",
+        });
       }
       await handleDisableButton(seriesId);
     } finally {
@@ -662,6 +707,11 @@ export const AddComponent = ({
           isReeplayOriginal: class_ === "Original",
           primaryColor: color,
           ...(!isSeries && { runtime: time }),
+          licensorEmail: licensorEmail.trim() || null,
+          ownerReportEnabled:
+            ownerReportEnabled && Boolean(licensorEmail.trim()),
+          ownerReportFrequency,
+          ownerReportTimezone,
           ...(slug.includes("videos")
             ? { artistName: title }
             : {
@@ -678,18 +728,27 @@ export const AddComponent = ({
       let trailerJobId = trailerDirectUploadId;
       let mainJobId = videoDirectUploadId;
       if (videoTrailer?.file && !trailerJobId) {
-        trailerJobId = startUpload(videoTrailer.file, { mediaKind: "trailer", target: "vod", label: `${content.data.title} · Trailer` });
+        trailerJobId = startUpload(videoTrailer.file, {
+          mediaKind: "trailer",
+          target: "vod",
+          label: `${content.data.title} · Trailer`,
+        });
         setTrailerDirectUploadId(trailerJobId);
       }
       if (videoTrailer_2?.file && !isSeries && !mainJobId) {
-        mainJobId = startUpload(videoTrailer_2.file, { mediaKind: "main", target: "vod", label: `${content.data.title} · Main video` });
+        mainJobId = startUpload(videoTrailer_2.file, {
+          mediaKind: "main",
+          target: "vod",
+          label: `${content.data.title} · Main video`,
+        });
         setVideoDirectUploadId(mainJobId);
       }
       const trailerJob = getJob(trailerJobId);
       const mainJob = getJob(mainJobId);
 
       if (videoTrailer && videoTrailer.file) {
-        if (trailerJob?.videoUploadId) content.data.trailerUploadId = trailerJob.videoUploadId;
+        if (trailerJob?.videoUploadId)
+          content.data.trailerUploadId = trailerJob.videoUploadId;
       } else if (selectedMedia && trailerRemoved) {
         content.data.removeTrailer = true;
       } else if (!selectedMedia || trailerChanged) {
@@ -697,7 +756,8 @@ export const AddComponent = ({
         if (trailerLink) content.data.trailerLink = trailerLink;
       }
       if (videoTrailer_2 && videoTrailer_2.file && !slug.includes("series")) {
-        if (mainJob?.videoUploadId) content.data.videoUploadId = mainJob.videoUploadId;
+        if (mainJob?.videoUploadId)
+          content.data.videoUploadId = mainJob.videoUploadId;
       } else if (
         !slug.includes("series") &&
         (!selectedMedia || mainVideoChanged)
@@ -707,17 +767,23 @@ export const AddComponent = ({
           content.data.videoLink = replacementVideoLink;
         }
       }
-      const mainPending = Boolean(videoTrailer_2?.file && !mainJob?.videoUploadId && !isSeries);
-      const trailerPending = Boolean(videoTrailer?.file && !trailerJob?.videoUploadId);
+      const mainPending = Boolean(
+        videoTrailer_2?.file && !mainJob?.videoUploadId && !isSeries,
+      );
+      const trailerPending = Boolean(
+        videoTrailer?.file && !trailerJob?.videoUploadId,
+      );
       if (!isSeries) {
-        content.data.draft = mainPending || trailerPending ? true : !publishWhenReady;
+        content.data.draft =
+          mainPending || trailerPending ? true : !publishWhenReady;
         content.data.active = publishWhenReady;
       }
 
       formdata.append("data", JSON.stringify(content.data));
       if (portrait_L.file) formdata.append("landscapePoster", portrait_L.file);
       if (portrait.file) formdata.append("portraitPoster", portrait.file);
-      if (cardPortrait?.file) formdata.append("cardPortraitPoster", cardPortrait.file);
+      if (cardPortrait?.file)
+        formdata.append("cardPortraitPoster", cardPortrait.file);
 
       const existingContentId = selectedMedia?._id ?? createdSeriesId;
       const res = existingContentId
@@ -734,8 +800,20 @@ export const AddComponent = ({
           );
       if (res.ok && res.data) {
         const savedId = existingContentId || res.data.data._id;
-        if (mainJobId && mainPending) bindUpload(mainJobId, { contentId: savedId, target: "vod", mediaKind: "main", finalizeDraft: publishWhenReady });
-        if (trailerJobId && trailerPending) bindUpload(trailerJobId, { contentId: savedId, target: "vod", mediaKind: "trailer", finalizeDraft: publishWhenReady && !mainPending });
+        if (mainJobId && mainPending)
+          bindUpload(mainJobId, {
+            contentId: savedId,
+            target: "vod",
+            mediaKind: "main",
+            finalizeDraft: publishWhenReady,
+          });
+        if (trailerJobId && trailerPending)
+          bindUpload(trailerJobId, {
+            contentId: savedId,
+            target: "vod",
+            mediaKind: "trailer",
+            finalizeDraft: publishWhenReady && !mainPending,
+          });
         if (mainJobId && !mainPending) dismissUpload(mainJobId);
         if (trailerJobId && !trailerPending) dismissUpload(trailerJobId);
         toast(res.data.message, { type: "success" });
@@ -898,7 +976,9 @@ export const AddComponent = ({
 
               {class_ !== "Select" && class_ !== "Free" && (
                 <div className="rounded-xl border border-[#f04444]/25 bg-[#f04444]/5 px-4 py-3 text-sm text-grey_500">
-                  <span className="font-medium text-white">Fixed store price:</span>{" "}
+                  <span className="font-medium text-white">
+                    Fixed store price:
+                  </span>{" "}
                   $0.59 per movie or $1.59 per season, with 30 days of access.
                   {class_ === "Original" &&
                     " Original is premium access with Reeplay branding."}
@@ -1030,6 +1110,67 @@ export const AddComponent = ({
                     }
                     onChange={(e) => setExpiryDate(e.target.value)}
                   />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p
+                      className={`${roboto_500.className} font-medium text-white text-base`}
+                    >
+                      LICENSOR SALES REPORT
+                    </p>
+                    <p className="mt-1 text-xs text-grey_600">
+                      Send a private, view-only sales link on a schedule.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-grey_500">
+                    <input
+                      type="checkbox"
+                      checked={ownerReportEnabled}
+                      onChange={(e) => setOwnerReportEnabled(e.target.checked)}
+                    />
+                    Enable
+                  </label>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                  <div className="md:col-span-1">
+                    <label className="text-xs text-grey_500">
+                      Licensor email
+                    </label>
+                    <CustomInput
+                      type="email"
+                      value={licensorEmail}
+                      onChange={(e) => setLicensorEmail(e.target.value)}
+                      placeholder="owner@example.com"
+                      className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-grey_500">
+                      Report frequency
+                    </label>
+                    <SelectInputForm
+                      placeholder={ownerReportFrequency}
+                      setType={(value) =>
+                        setOwnerReportFrequency(
+                          value as "daily" | "weekly" | "monthly",
+                        )
+                      }
+                      selectData={["daily", "weekly", "monthly"]}
+                      className="border-border_grey text-grey_500 rounded-sm mt-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-grey_500">Timezone</label>
+                    <CustomInput
+                      type="text"
+                      value={ownerReportTimezone}
+                      onChange={(e) => setOwnerReportTimezone(e.target.value)}
+                      className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1180,7 +1321,10 @@ export const AddComponent = ({
                   {isSeries ? "(Optional)" : "(90 sec max) *"}
                 </span>
               </label>
-              <p className="ml-2.5 mt-1 text-xs text-grey_500">MP4 (H.264/AAC) recommended · MOV/M4V/MXF accepted · 1 GB max · resumable</p>
+              <p className="ml-2.5 mt-1 text-xs text-grey_500">
+                MP4 (H.264/AAC) recommended · MOV/M4V/MXF accepted · 1 GB max ·
+                resumable
+              </p>
               <CustomInput
                 type="text"
                 id="trailer"
@@ -1341,18 +1485,40 @@ export const AddComponent = ({
                   </div>
                   <button
                     type="button"
-                    disabled={!videoTrailer?.file || Boolean(trailerUploadJob) || Boolean(links)}
-                    onClick={() => videoTrailer?.file && setTrailerDirectUploadId(startUpload(videoTrailer.file, { mediaKind: "trailer", target: "vod", label: `${subtitle || title || "New content"} · Trailer` }))}
+                    disabled={
+                      !videoTrailer?.file ||
+                      Boolean(trailerUploadJob) ||
+                      Boolean(links)
+                    }
+                    onClick={() =>
+                      videoTrailer?.file &&
+                      setTrailerDirectUploadId(
+                        startUpload(videoTrailer.file, {
+                          mediaKind: "trailer",
+                          target: "vod",
+                          label: `${subtitle || title || "New content"} · Trailer`,
+                        }),
+                      )
+                    }
                     className={`${
                       roboto_500.className
                     } cursor-pointer text-white text-[15px] disabled:cursor-not-allowed disabled:opacity-60 ${
                       links ? "bg-grey_800" : "bg-[#EE2726]"
                     } h-[42px] px-4 flex items-center justify-center`}
                   >
-                    {trailerUploadJob ? `${trailerUploadJob.progress}%` : "UPLOAD FILE"}
+                    {trailerUploadJob
+                      ? `${trailerUploadJob.progress}%`
+                      : "UPLOAD FILE"}
                   </button>
                 </div>
-                {trailerUploadJob ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-gradient-to-r from-red-500 to-orange-400 transition-all" style={{width: `${trailerUploadJob.progress}%`}} /></div> : null}
+                {trailerUploadJob ? (
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-red-500 to-orange-400 transition-all"
+                      style={{ width: `${trailerUploadJob.progress}%` }}
+                    />
+                  </div>
+                ) : null}
 
                 <>
                   <div className="flex flex-row items-end mt-5 justify-center gap-x-3">
@@ -1461,11 +1627,11 @@ export const AddComponent = ({
           <>
             {!isSeries && (
               <div className="mx-4 rounded-xl border border-white/[0.07] bg-[#101116] p-5 sm:mx-6 sm:p-6 lg:mx-10">
-              <p
-                className={`${roboto_500.className} font-medium text-white text-base ml-2.5 mb-1`}
-              >
-                DESCRIPTION *
-              </p>
+                <p
+                  className={`${roboto_500.className} font-medium text-white text-base ml-2.5 mb-1`}
+                >
+                  DESCRIPTION *
+                </p>
 
                 <div className="">
                   <p
@@ -1527,7 +1693,10 @@ export const AddComponent = ({
                         : "MOVIE"}{" "}
                     FILE *
                   </label>
-                  <p className="ml-2.5 mt-1 text-xs text-grey_500">MP4 (H.264/AAC) recommended · MOV/M4V/MXF accepted · 25 GB max · resumable</p>
+                  <p className="ml-2.5 mt-1 text-xs text-grey_500">
+                    MP4 (H.264/AAC) recommended · MOV/M4V/MXF accepted · 25 GB
+                    max · resumable
+                  </p>
                   <CustomInput
                     type="text"
                     id="movie"
@@ -1587,8 +1756,8 @@ export const AddComponent = ({
                             </div>
                           </div>
 
-                           <button
-                             className="hover:scale-110 transition-all duration-200"
+                          <button
+                            className="hover:scale-110 transition-all duration-200"
                             onClick={() => {
                               setLinks_2(null);
                               setTime("");
@@ -1602,7 +1771,7 @@ export const AddComponent = ({
                             />
                           </button>
                         </>
-                       </div>
+                      </div>
 
                       {links_2.url && (
                         <div
@@ -1711,18 +1880,40 @@ export const AddComponent = ({
                       </div>
                       <button
                         type="button"
-                        disabled={!videoTrailer_2?.file || Boolean(mainUploadJob) || Boolean(links_2)}
-                        onClick={() => videoTrailer_2?.file && setVideoDirectUploadId(startUpload(videoTrailer_2.file, { mediaKind: "main", target: "vod", label: `${subtitle || title || "New content"} · Main video` }))}
+                        disabled={
+                          !videoTrailer_2?.file ||
+                          Boolean(mainUploadJob) ||
+                          Boolean(links_2)
+                        }
+                        onClick={() =>
+                          videoTrailer_2?.file &&
+                          setVideoDirectUploadId(
+                            startUpload(videoTrailer_2.file, {
+                              mediaKind: "main",
+                              target: "vod",
+                              label: `${subtitle || title || "New content"} · Main video`,
+                            }),
+                          )
+                        }
                         className={`${
                           roboto_500.className
                         } cursor-pointer text-white text-[15px] disabled:cursor-not-allowed disabled:opacity-60 ${
                           links_2 ? "bg-grey_800" : "bg-[#EE2726]"
                         } h-[42px] px-4 flex items-center justify-center`}
                       >
-                        {mainUploadJob ? `${mainUploadJob.progress}%` : "UPLOAD FILE"}
+                        {mainUploadJob
+                          ? `${mainUploadJob.progress}%`
+                          : "UPLOAD FILE"}
                       </button>
-                     </div>
-                    {mainUploadJob ? <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-gradient-to-r from-red-500 to-orange-400 transition-all" style={{width: `${mainUploadJob.progress}%`}} /></div> : null}
+                    </div>
+                    {mainUploadJob ? (
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-red-500 to-orange-400 transition-all"
+                          style={{ width: `${mainUploadJob.progress}%` }}
+                        />
+                      </div>
+                    ) : null}
 
                     <div className="mt-5">
                       <label
@@ -1902,56 +2093,69 @@ export const AddComponent = ({
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-400">
                       Series structure
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold text-white">Seasons & episodes</h3>
+                    <h3 className="mt-2 text-xl font-semibold text-white">
+                      Seasons & episodes
+                    </h3>
                     <p className="mt-1 text-sm leading-6 text-grey_500">
-                      Build the series in order: save its details, add a season, then add episodes from Episode 1 downward.
+                      Build the series in order: save its details, add a season,
+                      then add episodes from Episode 1 downward.
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">1. Series details saved</span>
-                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">2. Add seasons</span>
-                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">3. Add episodes & subtitles</span>
+                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">
+                        1. Series details saved
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">
+                        2. Add seasons
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-grey_500">
+                        3. Add episodes & subtitles
+                      </span>
                     </div>
                     {seasonBlockReason ? (
-                      <p className="mt-2 text-xs text-amber-300">{seasonBlockReason}</p>
+                      <p className="mt-2 text-xs text-amber-300">
+                        {seasonBlockReason}
+                      </p>
                     ) : null}
                   </div>
                   <div className="flex w-full flex-col gap-3 sm:flex-row lg:max-w-xl">
                     <CustomInput
                       value={seasonDescription}
-                      onChange={(event) => setSeasonDescription(event.target.value)}
+                      onChange={(event) =>
+                        setSeasonDescription(event.target.value)
+                      }
                       placeholder="Optional season description"
                       maxLength={240}
                       className="min-h-[46px]"
                     />
-                  <AppButton
-                    title="Add Season"
-                    bgColor="bg-[#EE2726]"
-                    className="min-h-[46px] shrink-0 rounded-lg px-6"
-                    onClick={handleCreateSeason}
-                    isLoading={seasonLoading}
-                    disabled={seasonLoading || isDisabled_Seasons}
-                  />
+                    <AppButton
+                      title="Add Season"
+                      bgColor="bg-[#EE2726]"
+                      className="min-h-[46px] shrink-0 rounded-lg px-6"
+                      onClick={handleCreateSeason}
+                      isLoading={seasonLoading}
+                      disabled={seasonLoading || isDisabled_Seasons}
+                    />
 
-                  <button
-                    onClick={() => handleFetchSeasons()}
-                    className="grid min-h-[46px] min-w-[46px] place-items-center rounded-lg border border-white/[0.12] hover:bg-white/[0.04]"
-                    title="Refresh Seasons"
-                  >
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                    <button
+                      onClick={() => handleFetchSeasons()}
+                      className="grid min-h-[46px] min-w-[46px] place-items-center rounded-lg border border-white/[0.12] hover:bg-white/[0.04]"
+                      title="Refresh Seasons"
                     >
-                      <path d="M23 4v6h-6"></path>
-                      <path d="M1 20v-6h6"></path>
-                      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                    </svg>
-                  </button>
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M23 4v6h-6"></path>
+                        <path d="M1 20v-6h6"></path>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                      </svg>
+                    </button>
                   </div>
                 </div>
 
@@ -1959,22 +2163,26 @@ export const AddComponent = ({
                   {[...seasons]
                     .sort((a, b) => a.serial_number - b.serial_number)
                     .map((season, i) => {
-                    return (
-                      <SeasonComponent
-                        key={
-                          season?._id
-                            ? `${season._id}${season.episodes.length}`
-                            : i
-                        }
-                        season={season}
-                        handleFunc={async () => await handleFetchSeasons()}
-                      />
-                    );
-                  })}
+                      return (
+                        <SeasonComponent
+                          key={
+                            season?._id
+                              ? `${season._id}${season.episodes.length}`
+                              : i
+                          }
+                          season={season}
+                          handleFunc={async () => await handleFetchSeasons()}
+                        />
+                      );
+                    })}
                   {seasons.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-white/[0.12] px-6 py-10 text-center">
-                      <p className="text-sm font-medium text-white">No seasons yet</p>
-                      <p className="mt-1 text-xs text-grey_500">Add Season 1 to continue building this series.</p>
+                      <p className="text-sm font-medium text-white">
+                        No seasons yet
+                      </p>
+                      <p className="mt-1 text-xs text-grey_500">
+                        Add Season 1 to continue building this series.
+                      </p>
                     </div>
                   ) : null}
                 </div>
@@ -1994,7 +2202,8 @@ export const AddComponent = ({
                   </p>
                   <PosterUploadGuide orientation="portrait" />
                   <p className="mb-3 mt-1 text-xs text-grey_500">
-                    Use clean artwork without a title. Reeplay overlays the title on featured hero screens.
+                    Use clean artwork without a title. Reeplay overlays the
+                    title on featured hero screens.
                   </p>
                   <div className="flex justify-between w-full border overflow-hidden border-[#D9D9D938] rounded-tr-[5px] rounded-br-[5px]">
                     <div className="flex items-center ml-5 py-2 relative">
@@ -2045,30 +2254,45 @@ export const AddComponent = ({
 
               <div className="flex-1">
                 <div className="w-full md:w-[350px] md:mx-auto mt-10">
-                  <p className={`${roboto_500.className} font-medium text-sm text-white mb-2`}>
+                  <p
+                    className={`${roboto_500.className} font-medium text-sm text-white mb-2`}
+                  >
                     ROW / CARD PORTRAIT POSTER *
                   </p>
                   <PosterUploadGuide orientation="portrait" />
                   <p className="mb-3 mt-1 text-xs text-grey_500">
-                    Use artwork with the content title designed into it. This appears in Home, Library and Search rows.
+                    Use artwork with the content title designed into it. This
+                    appears in Home, Library and Search rows.
                   </p>
                   <div className="flex justify-between w-full border overflow-hidden border-[#D9D9D938] rounded-[5px]">
                     <div className="flex min-w-0 items-center ml-5 py-2 relative">
-                      <div className={`${roboto_500.className} min-w-fit mr-3 bg-grey_500 rounded-[4px] border border-white py-[3px] px-2 text-xs text-black`}>
+                      <div
+                        className={`${roboto_500.className} min-w-fit mr-3 bg-grey_500 rounded-[4px] border border-white py-[3px] px-2 text-xs text-black`}
+                      >
                         Choose File
                       </div>
-                      <span className={`${roboto_400.className} flex-1 truncate text-xs text-grey_500`}>
-                        {cardPortrait ? truncateText(20, cardPortrait.name) : "No File selected"}
+                      <span
+                        className={`${roboto_400.className} flex-1 truncate text-xs text-grey_500`}
+                      >
+                        {cardPortrait
+                          ? truncateText(20, cardPortrait.name)
+                          : "No File selected"}
                       </span>
                       <input
-                        key={cardPortrait ? cardPortrait.name : "empty-card-portrait"}
+                        key={
+                          cardPortrait
+                            ? cardPortrait.name
+                            : "empty-card-portrait"
+                        }
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         onChange={(e) => handleInput(e, "cardPortrait")}
                         className="absolute inset-0 z-20 cursor-pointer opacity-0"
                       />
                     </div>
-                    <div className={`${roboto_500.className} h-[42px] bg-[#EE2726] px-4 flex items-center justify-center text-[15px] text-white`}>
+                    <div
+                      className={`${roboto_500.className} h-[42px] bg-[#EE2726] px-4 flex items-center justify-center text-[15px] text-white`}
+                    >
                       UPLOAD
                     </div>
                   </div>
@@ -2222,8 +2446,20 @@ export const AddComponent = ({
                 ? "Ready to create. Seasons and episodes unlock after this step."
                 : "Ready to save."}
           </p>
-          <p className="text-xs text-grey_500">Save and close at any time; active uploads remain in Upload Centre.</p>
-          {!isSeries ? <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={publishWhenReady} onChange={event => setPublishWhenReady(event.target.checked)} className="h-4 w-4 accent-red-500" />Publish automatically when all required media is ready</label> : null}
+          <p className="text-xs text-grey_500">
+            Save and close at any time; active uploads remain in Upload Centre.
+          </p>
+          {!isSeries ? (
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={publishWhenReady}
+                onChange={(event) => setPublishWhenReady(event.target.checked)}
+                className="h-4 w-4 accent-red-500"
+              />
+              Publish automatically when all required media is ready
+            </label>
+          ) : null}
           <AppButton
             title={
               selectedMedia || createdSeriesId
