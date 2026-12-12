@@ -39,6 +39,10 @@ import {
   getSubtitles,
   seriesButtonValidity,
 } from "@/api/contentSlice";
+import {
+  sendOwnerReport,
+  updateOwnerReportSettings,
+} from "@/api/contentOwnerReports";
 import { IMediaData } from "@/types/api/media.types";
 import {
   dateInputToLagosISOString,
@@ -234,6 +238,9 @@ export const AddComponent = ({
   const [ownerReportTimezone, setOwnerReportTimezone] = useState(
     selectedMedia?.ownerReportTimezone ?? "Africa/Lagos",
   );
+  const [sendOwnerReportAfterSave, setSendOwnerReportAfterSave] =
+    useState(false);
+  const [sendingOwnerReport, setSendingOwnerReport] = useState(false);
   const { data: genries, isSuccess } = useGetGenreQuery(undefined, {});
   const { data: categories, isSuccess: isSuccess_C } = useGetCategoryQuery(
     undefined,
@@ -800,6 +807,19 @@ export const AddComponent = ({
           );
       if (res.ok && res.data) {
         const savedId = existingContentId || res.data.data._id;
+        if (sendOwnerReportAfterSave && licensorEmail.trim()) {
+          setSendingOwnerReport(true);
+          const report = await sendOwnerReport("video", savedId);
+          setSendingOwnerReport(false);
+          if (!report.ok)
+            toast(
+              report.data?.message ||
+                "Content was saved, but the licensee report could not be sent.",
+              { type: "warning" },
+            );
+          else toast("Licensee report link sent", { type: "success" });
+          setSendOwnerReportAfterSave(false);
+        }
         if (mainJobId && mainPending)
           bindUpload(mainJobId, {
             contentId: savedId,
@@ -1146,6 +1166,46 @@ export const AddComponent = ({
                       placeholder="owner@example.com"
                       className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
                     />
+                    <button
+                      type="button"
+                      disabled={sendingOwnerReport || !licensorEmail.trim()}
+                      onClick={async () => {
+                        if (!licensorEmail.trim()) return;
+                        if (!selectedMedia?._id) {
+                          setSendOwnerReportAfterSave(true);
+                          setOwnerReportEnabled(true);
+                          toast("Save the content to send the licensee link.", {
+                            type: "info",
+                          });
+                          return;
+                        }
+                        setSendingOwnerReport(true);
+                        const settings = await updateOwnerReportSettings(
+                          "video",
+                          selectedMedia._id,
+                          {
+                            licensorEmail: licensorEmail.trim(),
+                            ownerReportEnabled: true,
+                            ownerReportFrequency,
+                            ownerReportTimezone,
+                          },
+                        );
+                        const report = settings.ok
+                          ? await sendOwnerReport("video", selectedMedia._id)
+                          : settings;
+                        setSendingOwnerReport(false);
+                        toast(
+                          report.ok
+                            ? "Licensee report link sent"
+                            : report.data?.message ||
+                                "Licensee report link could not be sent.",
+                          { type: report.ok ? "success" : "error" },
+                        );
+                      }}
+                      className="mt-2 rounded-md border border-red-500/60 px-3 py-2 text-xs font-medium text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {sendingOwnerReport ? "Sending…" : "Send now"}
+                    </button>
                   </div>
                   <div>
                     <label className="text-xs text-grey_500">

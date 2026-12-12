@@ -13,7 +13,10 @@ import {
   useGetTVShowsQuery,
   updateLiveActive,
 } from "@/api/liveSlice";
-import { updateOwnerReportSettings } from "@/api/contentOwnerReports";
+import {
+  sendOwnerReport,
+  updateOwnerReportSettings,
+} from "@/api/contentOwnerReports";
 import { roboto_400, roboto_500 } from "@/config/fonts";
 import Lottie from "lottie-react";
 import Image from "next/image";
@@ -134,6 +137,9 @@ function SuperAdminComp() {
   >("weekly");
   const [ownerReportTimezone, setOwnerReportTimezone] =
     useState("Africa/Lagos");
+  const [sendOwnerReportAfterSave, setSendOwnerReportAfterSave] =
+    useState(false);
+  const [sendingOwnerReport, setSendingOwnerReport] = useState(false);
 
   const maxLength = 200;
   const {
@@ -347,6 +353,19 @@ function SuperAdminComp() {
       const res = await createLive(formdata);
       // console.log(res.data)
       if (res.ok && res.data) {
+        if (sendOwnerReportAfterSave && licensorEmail.trim()) {
+          setSendingOwnerReport(true);
+          const report = await sendOwnerReport("live", res.data.data.liveId);
+          setSendingOwnerReport(false);
+          if (!report.ok)
+            toast(
+              report.data?.message ||
+                "Live content was created, but the licensee report could not be sent.",
+              { type: "warning" },
+            );
+          else toast("Licensee report link sent", { type: "success" });
+          setSendOwnerReportAfterSave(false);
+        }
         if (isActive) {
           const activeResponse = await updateLiveActive(
             res.data.data.liveId,
@@ -909,6 +928,46 @@ function SuperAdminComp() {
                             placeholder="owner@example.com"
                             className="font-normal text-grey_500 text-sm py-2 mt-2 border border-border_grey rounded-sm"
                           />
+                          <button
+                            type="button"
+                            disabled={sendingOwnerReport || !licensorEmail.trim()}
+                            onClick={async () => {
+                              if (!licensorEmail.trim()) return;
+                              if (!selectedEvent?._id) {
+                                setSendOwnerReportAfterSave(true);
+                                setOwnerReportEnabled(true);
+                                toast("Save the content to send the licensee link.", {
+                                  type: "info",
+                                });
+                                return;
+                              }
+                              setSendingOwnerReport(true);
+                              const settings = await updateOwnerReportSettings(
+                                "live",
+                                selectedEvent._id,
+                                {
+                                  licensorEmail: licensorEmail.trim(),
+                                  ownerReportEnabled: true,
+                                  ownerReportFrequency,
+                                  ownerReportTimezone,
+                                },
+                              );
+                              const report = settings.ok
+                                ? await sendOwnerReport("live", selectedEvent._id)
+                                : settings;
+                              setSendingOwnerReport(false);
+                              toast(
+                                report.ok
+                                  ? "Licensee report link sent"
+                                  : report.data?.message ||
+                                      "Licensee report link could not be sent.",
+                                { type: report.ok ? "success" : "error" },
+                              );
+                            }}
+                            className="mt-2 rounded-md border border-red-500/60 px-3 py-2 text-xs font-medium text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {sendingOwnerReport ? "Sending…" : "Send now"}
+                          </button>
                         </div>
                         <div>
                           <label className="text-xs text-grey_500">
