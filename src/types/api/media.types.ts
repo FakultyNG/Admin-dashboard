@@ -21,6 +21,7 @@ export interface IMediaData {
   viewsCount: number;
   vidClass: string;
   isReeplayOriginal?: boolean;
+  format?: "standard" | "vertical";
   pg: string;
   primaryColor: string;
   genre: ICategory[];

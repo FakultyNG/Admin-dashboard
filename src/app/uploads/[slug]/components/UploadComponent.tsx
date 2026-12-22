@@ -133,6 +133,9 @@ export const AddComponent = ({
       ? formatVidClass(selectedMedia.vidClass, selectedMedia.isReeplayOriginal)
       : "Select",
   );
+  const [isVertical, setIsVertical] = useState(
+    selectedMedia?.format === "vertical",
+  );
   const [PG, setPG] = useState<string>(
     selectedMedia
       ? selectedMedia.pg === "0"
@@ -712,6 +715,7 @@ export const AddComponent = ({
           title: slug.includes("videos") ? subtitle : title,
           vidClass: class_ === "Free" ? "free" : "premium",
           isReeplayOriginal: class_ === "Original",
+          ...(isSeries && { format: isVertical ? "vertical" : "standard" }),
           primaryColor: color,
           ...(!isSeries && { runtime: time }),
           licensorEmail: licensorEmail.trim() || null,
@@ -994,12 +998,29 @@ export const AddComponent = ({
                 </div>
               </div>
 
+              {isSeries && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={isVertical}
+                    onChange={(event) => setIsVertical(event.target.checked)}
+                    className="mt-1 accent-red-500"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-white">Vertical drama series</span>
+                    <span className="mt-1 block text-xs leading-5 text-grey_500">
+                      Optimized for portrait episodic content. Premium seasons use the Vertical product at $0.99.
+                    </span>
+                  </span>
+                </label>
+              )}
+
               {class_ !== "Select" && class_ !== "Free" && (
                 <div className="rounded-xl border border-[#f04444]/25 bg-[#f04444]/5 px-4 py-3 text-sm text-grey_500">
                   <span className="font-medium text-white">
                     Fixed store price:
                   </span>{" "}
-                  $0.59 per movie or $1.59 per season, with 30 days of access.
+                  $0.59 per movie or {isVertical ? "$0.99 per vertical season" : "$1.59 per season"}, with 30 days of access.
                   {class_ === "Original" &&
                     " Original is premium access with Reeplay branding."}
                 </div>
