@@ -67,6 +67,7 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
   const files = useRef(new Map<string, File>());
   const controllers = useRef(new Map<string, AbortController>());
   const running = useRef(new Set<string>());
+  const attaching = useRef(new Set<string>());
 
   const setJobs = useCallback((updater: UploadJob[] | ((jobs: UploadJob[]) => UploadJob[])) => {
     setJobsState(current => {
@@ -101,24 +102,30 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
   const attachCompletedUpload = useCallback(async (jobId: string) => {
     const job = jobsRef.current.find(item => item.id === jobId);
     if (!job?.videoUploadId || !job.binding || job.status === "attaching" || job.status === "processing") return;
+    if (attaching.current.has(jobId)) return;
+    attaching.current.add(jobId);
     patchJob(jobId, { status: "attaching", error: undefined });
-    const field = job.binding.mediaKind === "main" ? "videoUploadId" : "trailerUploadId";
-    const payload: Record<string, string | boolean> = { [field]: job.videoUploadId };
-    if (job.binding.finalizeDraft) {
-      payload.draft = false;
-      if (job.binding.target === "vod") payload.active = true;
+    try {
+      const field = job.binding.mediaKind === "main" ? "videoUploadId" : "trailerUploadId";
+      const payload: Record<string, string | boolean> = { [field]: job.videoUploadId };
+      if (job.binding.finalizeDraft) {
+        payload.draft = false;
+        if (job.binding.target === "vod") payload.active = true;
+      }
+      const form = new FormData();
+      form.append("data", JSON.stringify(payload));
+      const response = job.binding.target === "vod"
+        ? await editContent(form, job.binding.contentId)
+        : await editEpisode(form, job.binding.contentId);
+      if (!response.ok) {
+        patchJob(jobId, { status: "failed", error: response.data?.message ?? "Upload finished, but it could not be attached." });
+        return;
+      }
+      patchJob(jobId, { status: "processing", progress: 100, error: undefined });
+      toast(`${job.label} uploaded and is now processing.`, { type: "success" });
+    } finally {
+      attaching.current.delete(jobId);
     }
-    const form = new FormData();
-    form.append("data", JSON.stringify(payload));
-    const response = job.binding.target === "vod"
-      ? await editContent(form, job.binding.contentId)
-      : await editEpisode(form, job.binding.contentId);
-    if (!response.ok) {
-      patchJob(jobId, { status: "failed", error: response.data?.message ?? "Upload finished, but it could not be attached." });
-      return;
-    }
-    patchJob(jobId, { status: "processing", progress: 100, error: undefined });
-    toast(`${job.label} uploaded and is now processing.`, { type: "success" });
   }, [patchJob]);
 
   const runUpload = useCallback(async (jobId: string) => {
