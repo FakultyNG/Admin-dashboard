@@ -269,7 +269,7 @@ export const AddComponent = ({
   }, [showPicker]);
 
   const isSeries = slug === "series";
-  const isShortFilm = slug === "short films";
+  const isShortFilm = slug === "short films" || slug === "short-films";
   const activeSeriesId = selectedMedia?._id ?? createdSeriesId;
   const hasTrailer = Boolean(videoTrailer || links?.url || urlLink.trim());
   const hasMainVideo =
@@ -808,7 +808,7 @@ export const AddComponent = ({
             formdata,
             slug.includes("movies")
               ? "movie"
-              : slug.includes("short films")
+              : slug.includes("short")
                 ? "movie"
               : slug.includes("skits")
                 ? "skit"

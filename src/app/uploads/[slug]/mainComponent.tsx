@@ -75,7 +75,7 @@ function MainComponent({ slug }: Props) {
     const decodedSlug = decodeURI(slug).toLowerCase();
     const deleteSlug = decodedSlug.includes("music")
       ? "music-video"
-      : decodedSlug.includes("short film")
+      : decodedSlug.includes("short")
         ? "movie"
       : decodedSlug.replace(/s$/i, "");
     const res = await deleteContent({ id, slug: deleteSlug });
@@ -115,7 +115,7 @@ function MainComponent({ slug }: Props) {
         ? await getFetchMovies({ limit: 100, page: 1 })
         : decodedSlug === "skits"
           ? await getFetchSkit({ limit: 100, page: 1 })
-        : decodedSlug === "short films"
+        : decodedSlug === "short films" || decodedSlug === "short-films"
           ? await getFetchMovies({ limit: 100, page: 1, format: "short-film" })
         : decodedSlug === "series"
             ? await getFetchSeries({ limit: 100, page: 1 })
@@ -156,7 +156,7 @@ function MainComponent({ slug }: Props) {
           ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
           : slug === "skits"
             ? await getFetchSkit({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
-          : slug === "short films"
+          : slug === "short films" || slug === "short-films"
             ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "short-film" })
           : slug === "series"
               ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
@@ -198,7 +198,7 @@ function MainComponent({ slug }: Props) {
 
   useEffect(() => {
     if (slug.toLowerCase() === "movies") handleMediaList(moviesData);
-    if (decodeURI(slug).toLowerCase() === "short films") handleMediaList(shortFilmsData);
+    if (["short films", "short-films"].includes(decodeURI(slug).toLowerCase())) handleMediaList(shortFilmsData);
     if (slug.toLowerCase() === "skits") handleMediaList(skitsData);
     if (decodeURI(slug) === "music videos") handleMediaList(musicVideoData);
     if (slug.toLowerCase() === "series") handleMediaList(seriesData);
