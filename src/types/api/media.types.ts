@@ -5,6 +5,7 @@ export interface IMediaResponse extends IGeneric {
   data: IMediaData[];
 }
 
+
 interface ICategory {
   _id: string;
   name: string;

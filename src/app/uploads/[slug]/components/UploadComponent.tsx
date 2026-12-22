@@ -269,6 +269,7 @@ export const AddComponent = ({
   }, [showPicker]);
 
   const isSeries = slug === "series";
+  const isShortFilm = slug === "short films";
   const activeSeriesId = selectedMedia?._id ?? createdSeriesId;
   const hasTrailer = Boolean(videoTrailer || links?.url || urlLink.trim());
   const hasMainVideo =
@@ -715,7 +716,11 @@ export const AddComponent = ({
           title: slug.includes("videos") ? subtitle : title,
           vidClass: class_ === "Free" ? "free" : "premium",
           isReeplayOriginal: class_ === "Original",
-          ...(isSeries && { format: isVertical ? "vertical" : "standard" }),
+          format: isSeries
+            ? (isVertical ? "vertical" : "standard")
+            : isShortFilm
+              ? "short-film"
+              : "standard",
           primaryColor: color,
           ...(!isSeries && { runtime: time }),
           licensorEmail: licensorEmail.trim() || null,
@@ -803,6 +808,8 @@ export const AddComponent = ({
             formdata,
             slug.includes("movies")
               ? "movie"
+              : slug.includes("short films")
+                ? "movie"
               : slug.includes("skits")
                 ? "skit"
                 : slug.includes("music")

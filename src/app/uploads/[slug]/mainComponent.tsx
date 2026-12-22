@@ -52,6 +52,10 @@ function MainComponent({ slug }: Props) {
     isSuccess,
     isLoading,
   } = useGetAllMovieQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
+  const { data: shortFilmsData, refetch: refetchShortFilms } = useGetAllMovieQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg, format: "short-film" },
+    {},
+  );
   const { data: skitsData, refetch: refetchSkits } = useGetAllSkitsQuery(
     { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
     {},
@@ -71,6 +75,8 @@ function MainComponent({ slug }: Props) {
     const decodedSlug = decodeURI(slug).toLowerCase();
     const deleteSlug = decodedSlug.includes("music")
       ? "music-video"
+      : decodedSlug.includes("short film")
+        ? "movie"
       : decodedSlug.replace(/s$/i, "");
     const res = await deleteContent({ id, slug: deleteSlug });
     if (
@@ -109,7 +115,9 @@ function MainComponent({ slug }: Props) {
         ? await getFetchMovies({ limit: 100, page: 1 })
         : decodedSlug === "skits"
           ? await getFetchSkit({ limit: 100, page: 1 })
-          : decodedSlug === "series"
+        : decodedSlug === "short films"
+          ? await getFetchMovies({ limit: 100, page: 1, format: "short-film" })
+        : decodedSlug === "series"
             ? await getFetchSeries({ limit: 100, page: 1 })
             : await getFetchMusicVideo({ limit: 100, page: 1 });
 
@@ -148,7 +156,9 @@ function MainComponent({ slug }: Props) {
           ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
           : slug === "skits"
             ? await getFetchSkit({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
-            : slug === "series"
+          : slug === "short films"
+            ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "short-film" })
+          : slug === "series"
               ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
               : await getFetchMusicVideo({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg });
       if (res.ok && res.data) {
@@ -188,10 +198,11 @@ function MainComponent({ slug }: Props) {
 
   useEffect(() => {
     if (slug.toLowerCase() === "movies") handleMediaList(moviesData);
+    if (decodeURI(slug).toLowerCase() === "short films") handleMediaList(shortFilmsData);
     if (slug.toLowerCase() === "skits") handleMediaList(skitsData);
     if (decodeURI(slug) === "music videos") handleMediaList(musicVideoData);
     if (slug.toLowerCase() === "series") handleMediaList(seriesData);
-  }, [slug, moviesData, skitsData, seriesData, musicVideoData, isSuccess]);
+  }, [slug, moviesData, shortFilmsData, skitsData, seriesData, musicVideoData, isSuccess]);
 
   useEffect(() => {
     if (isAdd === false && selectedMedia !== null) {
@@ -227,6 +238,7 @@ function MainComponent({ slug }: Props) {
 
   useEffect(() => {
     refetch();
+    refetchShortFilms();
     refetchMusiVid();
     refetchSeries();
     refetchSkits();

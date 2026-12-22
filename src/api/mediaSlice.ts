@@ -4,13 +4,15 @@ import { apiCall } from "./auth.api";
 import { IGeneric } from "@/types/api/auth.types";
 import { IMediaResponse, IMediaSeriesResponse } from "@/types/api/media.types";
 
+export type MediaPagination = IPagination & { format?: "short-film" };
+
 export const mediaApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
-    getAllMovie: builder.query<IMediaResponse, IPagination>({
+    getAllMovie: builder.query<IMediaResponse, MediaPagination>({
       query: (data) => {
         const authToken = localStorage.getItem("superadmin_token");
         return {
-          url: `/superadmin/uploads/fetch/movie?page=${data.page}&limit=${data.limit}&withMediaSources=true`,
+          url: `/superadmin/uploads/fetch/movie?page=${data.page}&limit=${data.limit}${data.format ? `&format=${data.format}` : ""}&withMediaSources=true`,
           method: "GET",
           headers: {
             "superadmin-auth": `${authToken}`,
@@ -67,10 +69,10 @@ export const {
   useGetAllSkitsQuery,
 } = mediaApiSlice;
 
-export const getFetchMovies = async (data: IPagination) =>
+export const getFetchMovies = async (data: MediaPagination) =>
   await apiCall<IMediaResponse>((baseApi) =>
     baseApi.get<IMediaResponse>(
-      `/superadmin/uploads/fetch/movie?page=${data.page}&limit=${data.limit}&withMediaSources=true`,
+      `/superadmin/uploads/fetch/movie?page=${data.page}&limit=${data.limit}${data.format ? `&format=${data.format}` : ""}&withMediaSources=true`,
     ),
   );
 
