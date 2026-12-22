@@ -16,7 +16,7 @@ export interface ContentData {
   expiryDate: string;
   vidClass: string;
   isReeplayOriginal?: boolean;
-  format?: "standard" | "vertical";
+  format?: "standard" | "vertical" | "short-film";
   videoLink?: string;
   trailerLink?: string;
   removeTrailer?: boolean;
