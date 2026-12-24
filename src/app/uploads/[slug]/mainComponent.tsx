@@ -75,6 +75,21 @@ function MainComponent({ slug }: Props) {
     {},
   );
 
+  const filterForUploadSection = (items: IMediaData[]) => {
+    const currentSlug = decodeURI(slug).toLowerCase();
+    if (currentSlug === "movies") {
+      return items.filter(item => item.format !== "short-film" && item.format !== "vertical");
+    }
+    if (["short films", "short-films"].includes(currentSlug)) {
+      return items.filter(item => item.format === "short-film");
+    }
+    if (currentSlug === "verticals") return items.filter(item => item.format === "vertical");
+    if (currentSlug === "series") {
+      return items.filter(item => item.format !== "vertical" && item.format !== "short-film");
+    }
+    return items;
+  };
+
   async function handleDelete(id: string) {
     setMediaList(mediaList.filter((media) => media._id !== id));
     setFilteredList(mediaFilteredList.filter((media) => media._id !== id));
@@ -129,7 +144,7 @@ function MainComponent({ slug }: Props) {
 
       if (requestId !== searchRequest.current) return;
       const searchableMedia = response.ok && response.data
-        ? response.data.data
+        ? filterForUploadSection(response.data.data)
         : mediaList;
       setFilteredList(
         searchableMedia.filter((item) =>
@@ -147,9 +162,12 @@ function MainComponent({ slug }: Props) {
     }
   }
 
-  function handleMediaList(data: IMediaResponse | undefined) {
+  function handleMediaList(
+    data: IMediaResponse | undefined,
+    filter?: (item: IMediaData) => boolean,
+  ) {
     if (!data) return;
-    const mediaFullList = data.data;
+    const mediaFullList = filter ? data.data.filter(filter) : data.data;
     setMediaList(mediaFullList);
     setFilteredList(mediaFullList);
   }
@@ -168,7 +186,7 @@ function MainComponent({ slug }: Props) {
               ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "standard" })
               : await getFetchMusicVideo({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg });
       if (res.ok && res.data) {
-        handleMediaList(res.data);
+        handleMediaList(res.data, item => filterForUploadSection([item]).length > 0);
       } else {
         toast(`Opps! couldn't get ${slug} list`, { type: "error" });
       }
@@ -203,11 +221,12 @@ function MainComponent({ slug }: Props) {
   }
 
   useEffect(() => {
-    if (slug.toLowerCase() === "movies") handleMediaList(moviesData);
-    if (["short films", "short-films"].includes(decodeURI(slug).toLowerCase())) handleMediaList(shortFilmsData);
-    if (decodeURI(slug).toLowerCase() === "verticals") handleMediaList(verticalsData);
+    const currentSlug = decodeURI(slug).toLowerCase();
+    if (currentSlug === "movies") handleMediaList(moviesData, item => filterForUploadSection([item]).length > 0);
+    if (["short films", "short-films"].includes(currentSlug)) handleMediaList(shortFilmsData, item => filterForUploadSection([item]).length > 0);
+    if (currentSlug === "verticals") handleMediaList(verticalsData, item => filterForUploadSection([item]).length > 0);
     if (decodeURI(slug) === "music videos") handleMediaList(musicVideoData);
-    if (slug.toLowerCase() === "series") handleMediaList(seriesData);
+    if (currentSlug === "series") handleMediaList(seriesData, item => filterForUploadSection([item]).length > 0);
   }, [slug, moviesData, shortFilmsData, skitsData, seriesData, verticalsData, musicVideoData, isSuccess]);
 
   useEffect(() => {
