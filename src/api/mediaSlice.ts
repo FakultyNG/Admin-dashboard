@@ -4,7 +4,7 @@ import { apiCall } from "./auth.api";
 import { IGeneric } from "@/types/api/auth.types";
 import { IMediaResponse, IMediaSeriesResponse } from "@/types/api/media.types";
 
-export type MediaPagination = IPagination & { format?: "short-film" };
+export type MediaPagination = IPagination & { format?: "vertical" | "short-film" };
 
 export const mediaApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -47,11 +47,11 @@ export const mediaApiSlice = apiSlice.injectEndpoints({
       },
     }),
 
-    getAllSeries: builder.query<IMediaResponse, IPagination>({
+    getAllSeries: builder.query<IMediaResponse, MediaPagination>({
       query: (data) => {
         const authToken = localStorage.getItem("superadmin_token");
         return {
-          url: `/superadmin/uploads/fetch/series?page=${data.page}&limit=${data.limit}&withMediaSources=true`,
+          url: `/superadmin/uploads/fetch/series?page=${data.page}&limit=${data.limit}${data.format ? `&format=${data.format}` : ""}&withMediaSources=true`,
           method: "GET",
           headers: {
             "superadmin-auth": `${authToken}`,
@@ -90,10 +90,10 @@ export const getFetchMusicVideo = async (data: IPagination) =>
     ),
   );
 
-export const getFetchSeries = async (data: IPagination) =>
+export const getFetchSeries = async (data: MediaPagination) =>
   await apiCall<IMediaResponse>((baseApi) =>
     baseApi.get<IMediaResponse>(
-      `/superadmin/uploads/fetch/series?page=${data.page}&limit=${data.limit}&withMediaSources=true`,
+      `/superadmin/uploads/fetch/series?page=${data.page}&limit=${data.limit}${data.format ? `&format=${data.format}` : ""}&withMediaSources=true`,
     ),
   );
 

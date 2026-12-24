@@ -134,7 +134,7 @@ export const AddComponent = ({
       : "Select",
   );
   const [isVertical, setIsVertical] = useState(
-    selectedMedia?.format === "vertical",
+    slug === "verticals" || selectedMedia?.format === "vertical",
   );
   const [PG, setPG] = useState<string>(
     selectedMedia
@@ -268,12 +268,12 @@ export const AddComponent = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showPicker]);
 
-  const isSeries = slug === "series";
+  const isSeries = slug === "series" || slug === "verticals";
   const isShortFilm = slug === "short films" || slug === "short-films";
   const activeSeriesId = selectedMedia?._id ?? createdSeriesId;
   const hasTrailer = Boolean(videoTrailer || links?.url || urlLink.trim());
   const hasMainVideo =
-    slug.includes("series") ||
+    isSeries ||
     Boolean(selectedMedia) ||
     Boolean(videoTrailer_2 || links_2?.url || urlLink_2.trim());
   const isDisabled =
@@ -641,7 +641,7 @@ export const AddComponent = ({
   }
 
   async function handleCreateSeason() {
-    if (!activeSeriesId || !slug.includes("series")) return;
+    if (!activeSeriesId || !isSeries) return;
     try {
       setSeasonLoading(true);
       const res = await addSeason(activeSeriesId, seasonDescription);
@@ -771,11 +771,11 @@ export const AddComponent = ({
         const trailerLink = (links?.url ?? urlLink).trim();
         if (trailerLink) content.data.trailerLink = trailerLink;
       }
-      if (videoTrailer_2 && videoTrailer_2.file && !slug.includes("series")) {
+      if (videoTrailer_2 && videoTrailer_2.file && !isSeries) {
         if (mainJob?.videoUploadId)
           content.data.videoUploadId = mainJob.videoUploadId;
       } else if (
-        !slug.includes("series") &&
+        !isSeries &&
         (!selectedMedia || mainVideoChanged)
       ) {
         const replacementVideoLink = (links_2?.url ?? urlLink_2).trim();
@@ -810,8 +810,8 @@ export const AddComponent = ({
               ? "movie"
               : slug.includes("short")
                 ? "movie"
-              : slug.includes("skits")
-                ? "skit"
+              : isSeries
+                ? "series"
                 : slug.includes("music")
                   ? "music-video"
                   : slug,
@@ -859,7 +859,7 @@ export const AddComponent = ({
             );
           }
         }
-        if (slug.includes("series")) {
+        if (isSeries) {
           const seriesId = existingContentId || res.data.data._id;
           setCreatedSeriesId(seriesId);
           setDisabled(false);
@@ -919,7 +919,7 @@ export const AddComponent = ({
   }, [genries, categories, isSuccess_C, isSuccess]);
 
   useEffect(() => {
-    if (slug.includes("series") && activeSeriesId) {
+    if (isSeries && activeSeriesId) {
       handleFetchSeasons();
     }
     handleFetchSubtitle();
@@ -1010,11 +1010,14 @@ export const AddComponent = ({
                   <input
                     type="checkbox"
                     checked={isVertical}
+                    disabled={slug === "verticals"}
                     onChange={(event) => setIsVertical(event.target.checked)}
                     className="mt-1 accent-red-500"
                   />
                   <span>
-                    <span className="block text-sm font-medium text-white">Vertical drama series</span>
+                    <span className="block text-sm font-medium text-white">
+                      {slug === "verticals" ? "Vertical series upload" : "Vertical drama series"}
+                    </span>
                     <span className="mt-1 block text-xs leading-5 text-grey_500">
                       Optimized for portrait episodic content. Premium seasons use the Vertical product at $0.99.
                     </span>
@@ -1774,8 +1777,8 @@ export const AddComponent = ({
                     htmlFor="movie"
                     className={`${roboto_500.className} font-medium text-white text-base ml-2.5`}
                   >
-                    {slug === "skits"
-                      ? "SKIT"
+                    {isSeries
+                      ? "EPISODE"
                       : slug.includes("videos")
                         ? "VIDEO"
                         : "MOVIE"}{" "}
@@ -1931,8 +1934,8 @@ export const AddComponent = ({
                       className={`${roboto_500.className} font-medium text-sm text-[#909090] mb-2`}
                     >
                       Upload{" "}
-                      {slug === "skits"
-                        ? "Skit"
+                      {isSeries
+                        ? "Episode"
                         : slug.includes("videos")
                           ? "Video"
                           : "Movie"}{" "}
@@ -2131,7 +2134,7 @@ export const AddComponent = ({
               </div>
             )}
 
-            {slug === "series" && (
+            {isSeries && (
               <div className="mx-4 rounded-xl border border-white/[0.07] bg-[#101116] p-5 sm:mx-6 sm:p-6 lg:mx-10">
                 <p
                   className={`${roboto_400.className} text-grey_500 font-normal text-base ml-3`}
@@ -2155,7 +2158,7 @@ export const AddComponent = ({
               </div>
             )}
 
-            {class_ !== "AD" && !slug.includes("series") && (
+            {class_ !== "AD" && !isSeries && (
               <div className="px-4 sm:px-6 lg:px-10">
                 <SubtitleManager
                   language={subtitle_}
@@ -2174,7 +2177,7 @@ export const AddComponent = ({
             )}
 
             {/* Adding seasons */}
-            {slug === "series" && activeSeriesId && (
+            {isSeries && activeSeriesId && (
               <section className="mx-4 rounded-2xl border border-white/[0.08] bg-[#0c0e13] p-4 sm:mx-6 sm:p-6 lg:mx-10">
                 <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                   <div className="max-w-2xl">
@@ -2551,10 +2554,10 @@ export const AddComponent = ({
           <AppButton
             title={
               selectedMedia || createdSeriesId
-                ? slug.includes("series")
+                ? isSeries
                   ? "UPDATE SERIES"
                   : "UPDATE"
-                : slug.includes("series")
+                : isSeries
                   ? "CREATE SERIES"
                   : "SAVE & CLOSE"
             }

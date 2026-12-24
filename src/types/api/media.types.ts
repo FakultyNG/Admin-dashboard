@@ -22,7 +22,7 @@ export interface IMediaData {
   viewsCount: number;
   vidClass: string;
   isReeplayOriginal?: boolean;
-  format?: "standard" | "vertical";
+  format?: "standard" | "vertical" | "short-film";
   pg: string;
   primaryColor: string;
   genre: ICategory[];

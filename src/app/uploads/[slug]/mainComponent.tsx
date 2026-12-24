@@ -33,6 +33,8 @@ interface Props {
 }
 
 function MainComponent({ slug }: Props) {
+  const normalizedSlug = decodeURI(slug).toLowerCase();
+  const uploadLabel = normalizedSlug === "verticals" ? "Verticals" : decodeURI(slug);
   const [isAdd, setIsAdd] = useState<boolean>(false);
   const [mediaList, setMediaList] = useState<IMediaData[]>([]);
   const [selectedMedia, setSelectedMedia] = useState<IMediaData | null>(null);
@@ -66,6 +68,10 @@ function MainComponent({ slug }: Props) {
   );
   const { data: seriesData, refetch: refetchSeries } = useGetAllSeriesQuery(
     { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    {},
+  );
+  const { data: verticalsData, refetch: refetchVerticals } = useGetAllSeriesQuery(
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg, format: "vertical" },
     {},
   );
 
@@ -113,8 +119,8 @@ function MainComponent({ slug }: Props) {
       const decodedSlug = decodeURI(slug).toLowerCase();
       const response = decodedSlug === "movies"
         ? await getFetchMovies({ limit: 100, page: 1 })
-        : decodedSlug === "skits"
-          ? await getFetchSkit({ limit: 100, page: 1 })
+        : decodedSlug === "verticals"
+          ? await getFetchSeries({ limit: 100, page: 1, format: "vertical" })
         : decodedSlug === "short films" || decodedSlug === "short-films"
           ? await getFetchMovies({ limit: 100, page: 1, format: "short-film" })
         : decodedSlug === "series"
@@ -154,8 +160,8 @@ function MainComponent({ slug }: Props) {
       const res =
         slug === "movies"
           ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
-          : slug === "skits"
-            ? await getFetchSkit({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+          : slug === "verticals"
+            ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "vertical" })
           : slug === "short films" || slug === "short-films"
             ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "short-film" })
           : slug === "series"
@@ -199,10 +205,10 @@ function MainComponent({ slug }: Props) {
   useEffect(() => {
     if (slug.toLowerCase() === "movies") handleMediaList(moviesData);
     if (["short films", "short-films"].includes(decodeURI(slug).toLowerCase())) handleMediaList(shortFilmsData);
-    if (slug.toLowerCase() === "skits") handleMediaList(skitsData);
+    if (decodeURI(slug).toLowerCase() === "verticals") handleMediaList(verticalsData);
     if (decodeURI(slug) === "music videos") handleMediaList(musicVideoData);
     if (slug.toLowerCase() === "series") handleMediaList(seriesData);
-  }, [slug, moviesData, shortFilmsData, skitsData, seriesData, musicVideoData, isSuccess]);
+  }, [slug, moviesData, shortFilmsData, skitsData, seriesData, verticalsData, musicVideoData, isSuccess]);
 
   useEffect(() => {
     if (isAdd === false && selectedMedia !== null) {
@@ -241,6 +247,7 @@ function MainComponent({ slug }: Props) {
     refetchShortFilms();
     refetchMusiVid();
     refetchSeries();
+    refetchVerticals();
     refetchSkits();
   }, [isAdd]);
 
@@ -248,7 +255,7 @@ function MainComponent({ slug }: Props) {
     <section className={`${roboto_400.className} h-full px-3 sm:px-5`}>
       <div className="rounded-xl border border-white/[0.06] bg-black3 px-4 py-3 sm:px-6">
         <p className="font-normal text-lg text-grey_700">
-          Home / Uploads / {decodeURI(slug)}
+          Home / Uploads / {uploadLabel}
         </p>
       </div>
 
@@ -274,7 +281,7 @@ function MainComponent({ slug }: Props) {
         >
           {isAdd
             ? "Back"
-            : `Add ${slug.includes("videos") ? "Videos" : decodeURI(slug)}`}
+            : `Add ${slug.includes("videos") ? "Videos" : uploadLabel}`}
         </button>
       </div>
 

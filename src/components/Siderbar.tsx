@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 const adminPrimary = ["dashboard", "featured", "top-10", "users", "uploads", "live", "upcoming", "categories", "revenue"];
 const adminManage = ["ad", "plans", "giftcards", "clients", "suggestions", "settings"];
 const clientLinks = ["dashboard", "live", "plans", "withdrawal", "currency", "support"];
-const uploadLinks = ["movies", "short films", "series", "skits", "music videos"];
+const uploadLinks = ["movies", "short films", "series", "verticals", "music videos"];
 
 const labels: Record<string, string> = {
   ad: "Ad manager",
