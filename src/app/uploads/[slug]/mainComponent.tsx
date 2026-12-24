@@ -53,7 +53,7 @@ function MainComponent({ slug }: Props) {
     error,
     isSuccess,
     isLoading,
-  } = useGetAllMovieQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg }, {});
+  } = useGetAllMovieQuery({ limit: ADMIN_LIST_PAGE_SIZE, page: pg, format: "standard" }, {});
   const { data: shortFilmsData, refetch: refetchShortFilms } = useGetAllMovieQuery(
     { limit: ADMIN_LIST_PAGE_SIZE, page: pg, format: "short-film" },
     {},
@@ -118,7 +118,7 @@ function MainComponent({ slug }: Props) {
     try {
       const decodedSlug = decodeURI(slug).toLowerCase();
       const response = decodedSlug === "movies"
-        ? await getFetchMovies({ limit: 100, page: 1 })
+        ? await getFetchMovies({ limit: 100, page: 1, format: "standard" })
         : decodedSlug === "verticals"
           ? await getFetchSeries({ limit: 100, page: 1, format: "vertical" })
         : decodedSlug === "short films" || decodedSlug === "short-films"
@@ -159,7 +159,7 @@ function MainComponent({ slug }: Props) {
       setLoading(true);
       const res =
         slug === "movies"
-          ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+          ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "standard" })
           : slug === "verticals"
             ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "vertical" })
           : slug === "short films" || slug === "short-films"

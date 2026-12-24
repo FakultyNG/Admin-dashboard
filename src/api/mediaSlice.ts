@@ -4,7 +4,7 @@ import { apiCall } from "./auth.api";
 import { IGeneric } from "@/types/api/auth.types";
 import { IMediaResponse, IMediaSeriesResponse } from "@/types/api/media.types";
 
-export type MediaPagination = IPagination & { format?: "vertical" | "short-film" };
+export type MediaPagination = IPagination & { format?: "standard" | "vertical" | "short-film" };
 
 export const mediaApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({

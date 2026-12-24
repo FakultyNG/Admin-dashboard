@@ -1005,7 +1005,7 @@ export const AddComponent = ({
                 </div>
               </div>
 
-              {isSeries && (
+              {slug === "verticals" && (
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3">
                   <input
                     type="checkbox"
