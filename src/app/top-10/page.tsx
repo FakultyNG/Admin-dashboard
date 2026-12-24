@@ -14,6 +14,12 @@ import {toast} from 'react-toastify';
 
 const MAX_TOP_TEN = 10;
 
+const statusStyles = {
+  available: 'bg-emerald-500/15 text-emerald-300',
+  processing: 'bg-amber-500/15 text-amber-300',
+  unavailable: 'bg-red-500/15 text-red-300',
+} as const;
+
 export default function TopTenPage() {
   const [items, setItems] = useState<ITopTenContent[]>([]);
   const [results, setResults] = useState<IUpcomingData[]>([]);
@@ -143,6 +149,9 @@ export default function TopTenPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-white">{item.title}</p>
                   <p className="mt-1 text-xs capitalize text-slate-500">{item.type} · {item.vidClass}</p>
+                  <span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[11px] font-medium ${statusStyles[item.availabilityStatus ?? 'unavailable']}`}>
+                    {item.availabilityStatus === 'available' ? 'Available on Home' : item.availabilityReason ?? 'Not ready'}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" aria-label={`Move ${item.title} up`} disabled={index === 0} onClick={() => move(index, -1)} className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-slate-300 disabled:opacity-25">↑</button>
@@ -156,7 +165,7 @@ export default function TopTenPage() {
 
         <aside className="h-fit rounded-2xl border border-white/[0.08] bg-[#11141b]/80 p-5">
           <h2 className="text-lg font-medium text-white">Add a title</h2>
-          <p className="mt-1 text-sm text-slate-500">Only active, released and fully processed titles can be saved.</p>
+          <p className="mt-1 text-sm text-slate-500">Top 10 is shown on the Home screen. Titles that stop being ready are automatically replaced with the next eligible title.</p>
           <div className="mt-5 flex gap-2">
             <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => event.key === 'Enter' && search()} placeholder="Search titles" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white outline-none placeholder:text-slate-600 focus:border-red-500/60" />
             <button type="button" onClick={search} disabled={searching} className="rounded-xl bg-white/10 px-4 text-sm text-white disabled:opacity-50">{searching ? '…' : 'Search'}</button>
