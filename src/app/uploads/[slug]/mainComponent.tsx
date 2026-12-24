@@ -67,7 +67,7 @@ function MainComponent({ slug }: Props) {
     {},
   );
   const { data: seriesData, refetch: refetchSeries } = useGetAllSeriesQuery(
-    { limit: ADMIN_LIST_PAGE_SIZE, page: pg },
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pg, format: "standard" },
     {},
   );
   const { data: verticalsData, refetch: refetchVerticals } = useGetAllSeriesQuery(
@@ -124,7 +124,7 @@ function MainComponent({ slug }: Props) {
         : decodedSlug === "short films" || decodedSlug === "short-films"
           ? await getFetchMovies({ limit: 100, page: 1, format: "short-film" })
         : decodedSlug === "series"
-            ? await getFetchSeries({ limit: 100, page: 1 })
+            ? await getFetchSeries({ limit: 100, page: 1, format: "standard" })
             : await getFetchMusicVideo({ limit: 100, page: 1 });
 
       if (requestId !== searchRequest.current) return;
@@ -165,7 +165,7 @@ function MainComponent({ slug }: Props) {
           : slug === "short films" || slug === "short-films"
             ? await getFetchMovies({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "short-film" })
           : slug === "series"
-              ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg })
+              ? await getFetchSeries({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg, format: "standard" })
               : await getFetchMusicVideo({ limit: ADMIN_LIST_PAGE_SIZE, page: query ?? pg });
       if (res.ok && res.data) {
         handleMediaList(res.data);
