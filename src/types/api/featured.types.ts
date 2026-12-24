@@ -12,6 +12,8 @@ export interface IFeaturedContent {
   lives_contents: IEventData[];
 }
 
+export type FeaturedPlacement = 'home' | 'vertical';
+
 export interface ILiveContents {
   _id: string;
   client_id: string;
@@ -47,4 +49,6 @@ export interface IAddFeatured {
   id: string;
   type: string;
   expiry: string;
+  placement?: FeaturedPlacement;
+  order?: number;
 }

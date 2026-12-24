@@ -57,9 +57,15 @@ export async function uploadVideoResumably(file: File, options: UploadOptions) {
     const statusResponse = await getMultipartUploadStatus(sessionId);
     if (statusResponse.ok && statusResponse.data?.data.status === "active") {
       status = statusResponse.data.data;
-    } else if (statusResponse.ok && statusResponse.data?.data.videoUploadId) {
+    } else if (statusResponse.ok && statusResponse.data?.data.videoUploadId && !statusResponse.data.data.claimed) {
       localStorage.removeItem(storageKey);
       return statusResponse.data.data.videoUploadId;
+    } else if (statusResponse.ok && statusResponse.data?.data.claimed) {
+      // A completed upload can remain in browser storage after it has already
+      // been attached. It cannot be safely attached to a second content item.
+      // Start a new session for this file instead of sending the stale ID.
+      localStorage.removeItem(storageKey);
+      sessionId = null;
     } else if (statusResponse.ok && statusResponse.data?.data.status === "uploaded") {
       const completed = await completeMultipartUpload(sessionId);
       if (!completed.ok || !completed.data?.data.videoUploadId) throw fail(completed.data?.message);

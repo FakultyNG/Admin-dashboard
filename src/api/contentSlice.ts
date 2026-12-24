@@ -20,6 +20,7 @@ export interface MultipartUploadStatus extends MultipartUploadSession {
   status: "active" | "uploaded" | "completed" | "aborted";
   uploadedParts: Array<{ PartNumber: number; ETag: string; Size: number }>;
   videoUploadId: string | null;
+  claimed?: boolean;
 }
 
 interface DataResponse<T> extends IGeneric { data: T }

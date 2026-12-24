@@ -29,11 +29,12 @@ export type BulkDeleteResponse = {
 export const bulkDeleteRecords = async (
   resource: BulkDeleteResource,
   ids: string[],
+  placement?: "home" | "vertical",
 ): Promise<ApiResponse<BulkDeleteResponse>> =>
   apiCall<BulkDeleteResponse>((baseApi) =>
     baseApi.delete<BulkDeleteResponse>(
       "/superadmin/bulk-delete",
       undefined,
-      { data: { resource, ids } },
+      { data: { resource, ids, ...(placement ? { placement } : {}) } },
     ),
   );

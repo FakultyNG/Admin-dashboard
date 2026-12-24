@@ -5,6 +5,7 @@ import { IMediaData } from "./media.types";
 export interface IUpcomingQuery {
   limit: number;
   page: number;
+  placement?: "home" | "vertical";
 }
 
 export interface IUpcomingResponse extends IGeneric {

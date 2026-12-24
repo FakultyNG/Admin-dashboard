@@ -70,4 +70,6 @@ export const EmptyFeatured = {
   id: "",
   type: "",
   expiry: "",
+  placement: "home" as const,
+  order: undefined,
 };

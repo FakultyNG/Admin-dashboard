@@ -19,7 +19,7 @@ export const featuredApiSlice = apiSlice.injectEndpoints({
       query: (data) => {
         const authToken = localStorage.getItem("superadmin_token");
         return {
-          url: `/superadmin/featured/contents/fetch?page=${data.page}&limit=${data.limit}`,
+          url: `/superadmin/featured/contents/fetch?page=${data.page}&limit=${data.limit}${data.placement ? `&placement=${data.placement}` : ""}`,
           method: "GET",
           headers: {
             "superadmin-auth": `${authToken}`,
@@ -49,6 +49,6 @@ export const addFeaturedContent = async (data: IAddFeatured) =>
 export const getFeaturedEvent = async (query: IUpcomingQuery = { page: 1, limit: 50 }) =>
   await apiCall<IFeaturedContentResponse>((baseApi) =>
     baseApi.get<IFeaturedContentResponse>(
-      `/superadmin/featured/contents/fetch?page=${query.page}&limit=${query.limit}`
+      `/superadmin/featured/contents/fetch?page=${query.page}&limit=${query.limit}${query.placement ? `&placement=${query.placement}` : ""}`
     )
   );

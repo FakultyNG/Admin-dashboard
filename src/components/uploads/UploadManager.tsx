@@ -118,7 +118,16 @@ export function UploadManagerProvider({ children }: { children: React.ReactNode 
         ? await editContent(form, job.binding.contentId)
         : await editEpisode(form, job.binding.contentId);
       if (!response.ok) {
-        patchJob(jobId, { status: "failed", error: response.data?.message ?? "Upload finished, but it could not be attached." });
+        const message = response.data?.message ?? "Upload finished, but it could not be attached.";
+        const uploadIsNotReusable = /completed upload is invalid|already used|belongs to another admin|already been assigned/i.test(message);
+        patchJob(jobId, uploadIsNotReusable
+          ? {
+              status: "needs-file",
+              videoUploadId: undefined,
+              sessionId: undefined,
+              error: "This completed upload cannot be reused. Select the same file again to start a fresh upload.",
+            }
+          : { status: "failed", error: message });
         return;
       }
       patchJob(jobId, { status: "processing", progress: 100, error: undefined });

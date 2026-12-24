@@ -28,7 +28,7 @@ import { RowCheckbox, SelectAllCheckbox } from "@/components/BulkSelect";
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import LoadingSpinner from "@/config/lottie/loading.json";
-import { IAddFeatured, IFeaturedContentResponse, ILiveContents } from "@/types/api/featured.types";
+import { FeaturedPlacement, IAddFeatured, IFeaturedContentResponse, ILiveContents } from "@/types/api/featured.types";
 import { formatDateToDDMMYYYY, getFutureDateInISO } from "@/utilities/dateUtilities";
 import { IUpcomingData } from "@/types/api/upcoming.types";
 import { IEventData } from "@/types/api/live.types";
@@ -44,6 +44,7 @@ export const runtime = "edge";
 
 export default function page() {
   const [stage, setStage] = useState<string>("main");
+  const [placement, setPlacement] = useState<FeaturedPlacement>("home");
   const [role, setRole] = useState<string>("user");
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingX, setLoadingX] = useState<boolean>(false);
@@ -70,15 +71,18 @@ export default function page() {
     isSuccess,
     isLoading,
   } = useGetFeaturesQuery(
-    { limit: ADMIN_LIST_PAGE_SIZE, page: pageNumber },
+    { limit: ADMIN_LIST_PAGE_SIZE, page: pageNumber, placement },
     {},
   );
 
   function handleContentList(data: IFeaturedContentResponse | undefined) {
     if (!data) return;
     const featuredList = data.data;
-    setFeaturedEvents([...featuredList.vods_contents, ...featuredList.lives_contents]);
-    setFeaturedEventsFiltered([...featuredList.vods_contents, ...featuredList.lives_contents]);
+    const contents = placement === "vertical"
+      ? featuredList.vods_contents.filter(item => item.format === "vertical")
+      : [...featuredList.vods_contents, ...featuredList.lives_contents];
+    setFeaturedEvents(contents);
+    setFeaturedEventsFiltered(contents);
   }
 
   function handleExpiryHours(e: React.ChangeEvent<HTMLInputElement>) {
@@ -121,7 +125,10 @@ export default function page() {
       const res = await searchFeaturedContent(query);
       if (requestId !== searchRequestRef.current) return;
       if (res.ok && res.data) {
-        setContentList([...res.data.data.vods.map(x => ({...x, type:'vod'})), ...res.data.data.events.map(x => ({...x, type:'event'}))]);
+        const vods = placement === "vertical"
+          ? res.data.data.vods.filter(item => item.format === "vertical")
+          : res.data.data.vods;
+        setContentList([...vods.map(x => ({...x, type:'vod'})), ...(placement === "vertical" ? [] : res.data.data.events.map(x => ({...x, type:'event'})))]);
       } else {
         setContentList([]);
         toast(res.data?.message || "Featured search timed out. Try again.", { type: "error" });
@@ -139,7 +146,7 @@ export default function page() {
   async function handleAddFeatured() {
     try {
       setLoadingX(true);
-      const res = await addFeaturedContent(addFeatured);
+      const res = await addFeaturedContent({...addFeatured, placement});
       if (res.ok && res.data) {
         toast("Featured content added successfully", { type: "success" });
         setAddFeatured(EmptyFeatured);
@@ -148,6 +155,7 @@ export default function page() {
         const res_f = await getFeaturedEvent({
           limit: ADMIN_LIST_PAGE_SIZE,
           page: pageNumber,
+          placement,
         });
         if(res_f.ok && res_f.data) handleContentList(res_f.data)
       }
@@ -162,7 +170,7 @@ export default function page() {
     if (!window.confirm(`Remove “${item.title}” from Featured?`)) return;
     try {
       setLoading(true);
-      const response = await bulkDeleteRecords("featured", [item._id]);
+      const response = await bulkDeleteRecords("featured", [item._id], placement);
       const result = response.data?.data;
       if (!response.ok || !result || result.deleted < 1) {
         toast(response.data?.message || "Couldn't remove featured content", {
@@ -185,7 +193,7 @@ export default function page() {
 
   useEffect(() => {
     handleContentList(featuredData);
-  }, [featuredData]);
+  }, [featuredData, placement]);
 
   switch (stage) {
     case "main":
@@ -200,6 +208,18 @@ export default function page() {
           </div>
 
           <div className="mt-8 flex flex-col md:flex-row items-start md:items-center justify-between pr-5">
+            <div className="mb-3 flex gap-2 rounded-xl border border-white/10 bg-black/20 p-1 md:mb-0">
+              {([['home', 'Home'], ['vertical', 'Vertical']] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => { setPlacement(value); setPageNumber(1); }}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold ${placement === value ? "bg-red-500 text-white" : "text-slate-400 hover:text-white"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="w-full sm:w-[326px] lg:w-[556px] flex items-center">
               <button className="rounded-l-[10px] bg-red_500 py-[14.5px] flex items-center justify-center w-[63px]">
                 <Image
@@ -220,7 +240,10 @@ export default function page() {
 
             {/* add butn */}
             <div
-              onClick={() => setStage("add")}
+              onClick={() => {
+                setAddFeatured(prev => ({...prev, placement}));
+                setStage("add");
+              }}
               className={`${roboto_500.className} ml-auto md:ml-0 mt-2 md:mt-0 font-medium text-lg text-white bg-red_500 rounded-r-[10px] py-[10px] text-center w-[145px] cursor-pointer`}
             >
               Add Feature
@@ -395,7 +418,8 @@ export default function page() {
                           setAddFeatured((prev) => ({
                             ...prev,
                             id: content._id,
-                            type: content.type
+                            type: content.type,
+                            placement,
                           })),
                         ]}
                         className="text-white bg-black2 p-3 w-full"
@@ -472,6 +496,21 @@ export default function page() {
                 />
               </div>
             )}
+
+            {placement === "vertical" && selectedContent ? (
+              <div className="mt-6 max-w-[220px]">
+                <label htmlFor="vertical-order" className="mb-2 ml-2.5 block text-sm font-medium text-white">VERTICAL PRIORITY (1–5)</label>
+                <CustomInput
+                  id="vertical-order"
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={addFeatured.order ?? ""}
+                  onChange={event => setAddFeatured(prev => ({...prev, order: event.target.value ? Number(event.target.value) : undefined}))}
+                  className="font-normal text-grey_500 text-sm py-2 border border-border_grey rounded-sm"
+                />
+              </div>
+            ) : null}
 
             {/* savebutton */}
             <div className="mt-10">

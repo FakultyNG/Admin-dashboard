@@ -387,8 +387,12 @@ function MainComponent({ slug }: Props) {
                               {localUpload
                                 ? localUpload.status === "uploading" ? `Uploading ${localUpload.progress}%` : localUpload.status.replace("-", " ")
                                 : tx.processing?.published
-                                ? tx.processing.state === "processing" ? "Published · processing" : "Published"
-                                : tx.processing?.state ?? "View status"}
+                                ? "Published"
+                                : tx.processing?.state === "processing"
+                                  ? "Processing · Not published"
+                                  : tx.processing?.state === "ready"
+                                    ? "Ready · Not published"
+                                    : tx.processing?.state ?? "View status"}
                             </button>
                           </td>
 

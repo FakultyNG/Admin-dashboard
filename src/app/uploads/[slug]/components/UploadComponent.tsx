@@ -285,7 +285,7 @@ export const AddComponent = ({
     expiryDate === "" ||
     selectedGenries.length === 0 ||
     selectedGenries.length > 3 ||
-    selectedCategories.length === 0 ||
+    (!isVertical && selectedCategories.length === 0) ||
     (!isSeries && !hasTrailer) ||
     !hasMainVideo ||
     details.trim() === "" ||
@@ -303,7 +303,7 @@ export const AddComponent = ({
     !releaseDate && "release date",
     !expiryDate && "expiry date",
     selectedGenries.length === 0 && "genre",
-    selectedCategories.length === 0 && "category",
+    !isVertical && selectedCategories.length === 0 && "category",
     !isSeries && !hasTrailer && "trailer",
     !hasMainVideo && "main video",
     !details.trim() && "description",
@@ -685,7 +685,7 @@ export const AddComponent = ({
     try {
       setLoading(true);
       const formdata = new FormData();
-      const category = selectedCategories
+      const category = isVertical ? [] : selectedCategories
         .map((name) => {
           const foundCategory = cat_List.find((cat) => cat.name === name);
           return foundCategory ? foundCategory._id : "";
@@ -1349,7 +1349,7 @@ export const AddComponent = ({
           </div>
 
           {/* second level */}
-          <div className="mx-4 rounded-xl border border-white/[0.07] bg-[#101116] p-5 sm:mx-6 sm:p-6 lg:mx-10">
+          {!isVertical && <div className="mx-4 rounded-xl border border-white/[0.07] bg-[#101116] p-5 sm:mx-6 sm:p-6 lg:mx-10">
             <p
               className={`${roboto_500.className} mb-2 font-medium text-white text-base ml-2.5`}
             >
@@ -1394,7 +1394,7 @@ export const AddComponent = ({
               selectData={cat_List.map((x) => x.name)}
               className="border-border_grey min-h-[75px] items-start text-grey_500 rounded-sm flex-1"
             />
-          </div>
+          </div>}
 
           {/* third level */}
           <div className="mx-4 grid gap-8 rounded-xl border border-white/[0.07] bg-[#101116] p-5 sm:mx-6 sm:p-6 lg:mx-10 xl:grid-cols-2">
